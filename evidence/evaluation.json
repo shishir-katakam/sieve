@@ -1,0 +1,266 @@
+{
+  "n": 20,
+  "matched": 20,
+  "results": [
+    {
+      "split": "development",
+      "goal": "Normalize emails in this CSV before outreach",
+      "expected": [
+        "contacts",
+        "full"
+      ],
+      "actual": [
+        "contacts",
+        "full"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "Build a newsletter mailing list for the team",
+      "expected": [
+        "contacts",
+        "full"
+      ],
+      "actual": [
+        "contacts",
+        "full"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "Check email syntax and dedup by email",
+      "expected": [
+        "contacts",
+        "email"
+      ],
+      "actual": [
+        "contacts",
+        "email"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "Keep incomplete records but remove duplicate rows",
+      "expected": [
+        "preserve",
+        "full"
+      ],
+      "actual": [
+        "preserve",
+        "full"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "Allow missing values and keep duplicates",
+      "expected": [
+        "preserve",
+        "none"
+      ],
+      "actual": [
+        "preserve",
+        "none"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "Clean the entire dataset",
+      "expected": [
+        "strict",
+        "full"
+      ],
+      "actual": [
+        "strict",
+        "full"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "Only tidy the spaces, do not merge records",
+      "expected": [
+        "minimal",
+        "none"
+      ],
+      "actual": [
+        "minimal",
+        "none"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "Can you strip extra whitespace only?",
+      "expected": [
+        "minimal",
+        "none"
+      ],
+      "actual": [
+        "minimal",
+        "none"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "Get rid of rows with unanswered fields",
+      "expected": [
+        "strict",
+        "full"
+      ],
+      "actual": [
+        "strict",
+        "full"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "We need every record, including the ones with missing data",
+      "expected": [
+        "preserve",
+        "full"
+      ],
+      "actual": [
+        "preserve",
+        "full"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "Require all columns to be filled, keep duplicates",
+      "expected": [
+        "strict",
+        "none"
+      ],
+      "actual": [
+        "strict",
+        "none"
+      ],
+      "match": true
+    },
+    {
+      "split": "development",
+      "goal": "Clean up duplicate rows for importing",
+      "expected": [
+        "strict",
+        "full"
+      ],
+      "actual": [
+        "strict",
+        "full"
+      ],
+      "match": true
+    },
+    {
+      "split": "additional",
+      "goal": "Throw away incomplete rows and merge identical pairs",
+      "expected": [
+        "strict",
+        "full"
+      ],
+      "actual": [
+        "strict",
+        "full"
+      ],
+      "match": true
+    },
+    {
+      "split": "additional",
+      "goal": "Strip leading spaces only",
+      "expected": [
+        "minimal",
+        "none"
+      ],
+      "actual": [
+        "minimal",
+        "none"
+      ],
+      "match": true
+    },
+    {
+      "split": "additional",
+      "goal": "Some fields are optional. Please leave blanks alone",
+      "expected": [
+        "preserve",
+        "full"
+      ],
+      "actual": [
+        "preserve",
+        "full"
+      ],
+      "match": true
+    },
+    {
+      "split": "additional",
+      "goal": "Check emails, one contact per email",
+      "expected": [
+        "contacts",
+        "email"
+      ],
+      "actual": [
+        "contacts",
+        "email"
+      ],
+      "match": true
+    },
+    {
+      "split": "additional",
+      "goal": "Clean a list of leads for our newsletter",
+      "expected": [
+        "contacts",
+        "full"
+      ],
+      "actual": [
+        "contacts",
+        "full"
+      ],
+      "match": true
+    },
+    {
+      "split": "additional",
+      "goal": "Clean the spreadsheet and keep duplicates",
+      "expected": [
+        "strict",
+        "none"
+      ],
+      "actual": [
+        "strict",
+        "none"
+      ],
+      "match": true
+    },
+    {
+      "split": "additional",
+      "goal": "Allow empty cells, keep duplicates",
+      "expected": [
+        "preserve",
+        "none"
+      ],
+      "actual": [
+        "preserve",
+        "none"
+      ],
+      "match": true
+    },
+    {
+      "split": "additional",
+      "goal": "Get this file ready for analysis",
+      "expected": [
+        "strict",
+        "full"
+      ],
+      "actual": [
+        "strict",
+        "full"
+      ],
+      "match": true
+    }
+  ]
+}

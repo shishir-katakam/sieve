@@ -1,0 +1,42 @@
+test_abuse_throttle (test_app.Common.test_abuse_throttle) ... ok
+test_backup_restore (test_app.Common.test_backup_restore) ... ok
+test_disabling_demo_revokes_guest_access (test_app.Common.test_disabling_demo_revokes_guest_access) ... ok
+test_guest_delete (test_app.Common.test_guest_delete) ... ok
+test_invalid_payload (test_app.Common.test_invalid_payload) ... ok
+test_login_and_logout (test_app.Common.test_login_and_logout) ... ok
+test_metrics (test_app.Common.test_metrics) ... ok
+test_origin (test_app.Common.test_origin) ... ok
+test_password_change_revokes_all_sessions (test_app.Common.test_password_change_revokes_all_sessions) ... ok
+test_password_not_logged_in_validation (test_app.Common.test_password_not_logged_in_validation) ... ok
+test_private_cache_and_asset_revalidation (test_app.Common.test_private_cache_and_asset_revalidation) ... ok
+test_readiness (test_app.Common.test_readiness) ... ok
+test_session_expiry (test_app.Common.test_session_expiry) ... ok
+test_successful_auth_clears_account_strikes (test_app.Common.test_successful_auth_clears_account_strikes) ... ok
+test_blank_email_is_not_an_identity (test_app.Domain.test_blank_email_is_not_an_identity) ... ok
+test_changed_digest_blocks_export (test_app.Domain.test_changed_digest_blocks_export) ... ok
+test_csv_limits (test_app.Domain.test_csv_limits) ... ok
+test_denied_operations (test_app.Domain.test_denied_operations) ... ok
+test_duplicate_and_completeness_requirements_are_independent (test_app.Domain.test_duplicate_and_completeness_requirements_are_independent) ... ok
+test_edit_and_approval_have_one_winner (test_app.Domain.test_edit_and_approval_have_one_winner) ... ok
+test_edit_is_owner_bound_and_failed_validation_preserves_review (test_app.Domain.test_edit_is_owner_bound_and_failed_validation_preserves_review) ... ok
+test_explicit_duplicates_override_model (test_app.Domain.test_explicit_duplicates_override_model) ... ok
+test_formula_and_multiline (test_app.Domain.test_formula_and_multiline) ... ok
+test_full_preview_accounts_for_late_rows (test_app.Domain.test_full_preview_accounts_for_late_rows) ... ok
+test_negation (test_app.Domain.test_negation) ... ok
+test_no_false_email_column (test_app.Domain.test_no_false_email_column) ... ok
+test_ollama_contract (test_app.Domain.test_ollama_contract) ... ok
+test_ollama_preserves_decision_without_explicit_rules (test_app.Domain.test_ollama_preserves_decision_without_explicit_rules) ... ok
+test_oversize_rejected_before_worker (test_app.Domain.test_oversize_rejected_before_worker) ... ok
+test_ownership_and_edit (test_app.Domain.test_ownership_and_edit) ... ok
+test_plan_review (test_app.Domain.test_plan_review) ... ok
+test_policy (test_app.Domain.test_policy) ... ok
+test_preview_expires (test_app.Domain.test_preview_expires) ... ok
+test_racing_approvals (test_app.Domain.test_racing_approvals) ... ok
+test_single_cell_edit_preserves_multiline_data_and_consumes_plan (test_app.Domain.test_single_cell_edit_preserves_multiline_data_and_consumes_plan) ... ok
+test_timeout_releases_workers (test_app.Domain.test_timeout_releases_workers) ... ok
+test_unrelated_columns_are_unchanged (test_app.Domain.test_unrelated_columns_are_unchanged) ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 4.020s
+
+OK

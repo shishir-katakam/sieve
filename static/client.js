@@ -1,0 +1,573 @@
+const example = `Name,Email,Company,City
+Aria Patel,ARIA@example.org,Linear,Pune
+Zane Ellis,zane@example.org,Figma,London
+Ira Rao,ira@example.org ,Notion,Mumbai
+Leo Chen,leo.example.org,Vercel,Taipei
+Mia Shah,mia@example.org,Stripe,Delhi
+Ari Patel,aria@example.org,Linear,Pune
+Nora Iyer,,Slack,Chennai
+Sam Lee,sam@example.org,Framer,Seoul
+Eli Wu,eli@example.org,Adobe,Austin
+Riya Jain,riya@example.org,GitHub,Jaipur
+Ivy Shah,ivy@example.org,Miro,Surat
+Dev Ray,dev@example.org,GitLab,London`;
+let flagged = new Map(),
+  updates = new Map(),
+  searchTimer;
+let raw = example,
+  name = "contacts.csv",
+  delimiter = ",",
+  engine = "minilm",
+  policy = null,
+  runs = [],
+  plan = null,
+  report = null,
+  source = [],
+  headers = [],
+  tab = "Source",
+  page = 0,
+  ollama = false,
+  dirty = false,
+  version = 0;
+const steps = {
+  shape: "Check column count",
+  case: "Lowercase email addresses",
+  complete: "Hold incomplete records",
+  email: "Check email format",
+  unique: "Keep the first occurrence",
+  trim: "Trim surrounding spaces",
+};
+const bytes = (text) => new TextEncoder().encode(text).length;
+function updateFile() {
+  $("filename").textContent = name;
+  $("bytes").textContent = bytes(raw).toLocaleString() + " bytes · UTF-8";
+}
+function clearSearch() {
+  clearTimeout(searchTimer);
+  $("rowSearch").value = "";
+  $("rowTools").hidden = true;
+  $("findRow").setAttribute("aria-expanded", "false");
+}
+function inspectSourceRow(id) {
+  const record = source[id - 2];
+  if (!record || !plan) return;
+  const original = record.slice(1),
+    held = flagged.get(id),
+    proposed = updates.get(id) || original;
+  const outcome = held
+    ? "Held · " + held
+    : updates.has(id)
+      ? "Accepted · Updated"
+      : "Accepted · Unchanged";
+  const value = (v) =>
+    v === undefined ? "<em>Missing column</em>" : v === "" ? "<em>Empty</em>" : esc(v);
+  let fields = "";
+  for (let i = 0; i < Math.max(headers.length, original.length); i++) {
+    const changed = !held && original[i] !== proposed[i];
+    fields +=
+      '<div class="fieldDiff' +
+      (changed ? " changed" : "") +
+      '"><strong>' +
+      esc(headers[i] || "Extra field " + (i + 1)) +
+      "</strong>" +
+      "<div><small>Original</small><div>" +
+      value(original[i]) +
+      "</div></div>" +
+      (held
+        ? ""
+        : "<div><small>" +
+          (report ? "Verified" : "Proposed") +
+          "</small><div>" +
+          value(proposed[i]) +
+          "</div></div>") +
+      "</div>";
+  }
+  modal(
+    "Row " + id,
+    '<div id="rowReview"><div class="between"><b>' +
+      esc(outcome) +
+      "</b><small>" +
+      esc(name) +
+      "</small></div>" +
+      fields +
+      "<p>" +
+      (held
+        ? "The held export keeps this original record as JSON."
+        : "Exports add a leading apostrophe to cells that could run as spreadsheet formulas.") +
+      "</p></div>",
+    true,
+  );
+  if (!report && original.length === headers.length) {
+    $("content").insertAdjacentHTML(
+      "beforeend",
+      btn("correct", "Correct a field", "square-pen", "outline"),
+    );
+    $("correct").onclick = () => fixField(id, original, held);
+  }
+  dialog.scrollTop = 0;
+}
+function fixField(id, original, held) {
+  const first =
+    held === "Invalid email" ? plan.profile.emails[0] : original.findIndex((v) => !v.trim());
+  const options = headers
+    .map((h, i) => '<option value="' + i + '">' + esc(h) + "</option>")
+    .join("");
+  modal(
+    "Correct row " + id,
+    '<label>Column<select id="correctColumn">' +
+      options +
+      "</select></label>" +
+      '<label>New value<textarea maxlength="8192" id="correctValue" rows="4"></textarea></label>' +
+      "<p>Only this working copy changes. Review the new plan before approving.</p>" +
+      btn("recheck", "Apply and review", "refresh-cw", "primary"),
+  );
+  const sel = $("correctColumn"),
+    field = $("correctValue");
+  sel.value = String(Math.max(0, first ?? 0));
+  sel.onchange = () => {
+    field.value = original[Number(sel.value)];
+  };
+  sel.onchange();
+  field.focus();
+  field.select();
+  $("recheck").onclick = () =>
+    task(async () => {
+      const previous = plan.ref;
+      const column = Number(sel.value),
+        value = field.value;
+      const res = await api("amend", { raw, delimiter, ref: previous, record: id, column, value });
+      if (plan?.ref !== previous) return;
+      if (field.isConnected) dialog.close();
+      replace(res.raw, name, delimiter);
+      await propose();
+      if (!plan) return;
+      page = Math.floor((id - 2) / 8);
+      table();
+      const target = document.querySelector('[data-record="' + id + '"]');
+      target?.classList.add("corrected");
+      target?.scrollIntoView({ block: "nearest", behavior: motion.matches ? "instant" : "smooth" });
+      note(
+        flagged.has(id)
+          ? "Row " + id + " still held · " + flagged.get(id)
+          : "Row " + id + " accepted in the new preview",
+      );
+    }, $("recheck"));
+}
+// Only the sandbox parses the file. Larger previews never run a second CSV parser here.
+function table() {
+  const rows = {
+    Source: source,
+    Accepted: report?.accepted || plan?.sample || [],
+    Held: report?.rejected || plan?.issues || [],
+  };
+  const counts = { Source: plan?.profile.count, Accepted: plan?.kept, Held: plan?.held };
+  const query = $("rowSearch").value.trim().toLowerCase();
+  const arr = query
+    ? rows[tab].filter((r) => r.some((x) => String(x).toLowerCase().includes(query)))
+    : rows[tab];
+  $("findRow").disabled = !plan;
+  page = Math.max(0, Math.min(page, Math.ceil(arr.length / 8) - 1));
+  const part = arr.slice(page * 8, page * 8 + 8);
+  $("tabs").innerHTML = Object.keys(rows)
+    .map(
+      (k) =>
+        `<button data-tab="${k}" class="${k === tab ? "active" : ""}" aria-pressed="${k === tab}">${k} <span class="num">${counts[k] ?? "–"}</span></button>`,
+    )
+    .join("");
+  const columns = [
+    "#",
+    ...(tab === "Source" ? [] : [tab === "Held" ? "Reason" : "Status"]),
+    ...headers,
+  ];
+
+  const cell = (x, j, row) => {
+    if (j === 0)
+      return (
+        '<td><button class="rowNumber" aria-label="Inspect row ' +
+        x +
+        '" title="Inspect row ' +
+        x +
+        '">' +
+        x +
+        "</button></td>"
+      );
+    const issue =
+      tab === "Source" &&
+      j > 0 &&
+      (x.trim() !== x || x === "" || (flagged.has(row[0]) && plan.profile.emails.includes(j - 1)));
+    return `<td class="${issue ? "issue" : ""} ${x === "" ? "empty" : ""}" title="${esc(issue ? flagged.get(row[0]) || "Whitespace" : x)}">${x === "" ? "Empty" : esc(x)}</td>`;
+  };
+  $("table").innerHTML = part.length
+    ? `<table><thead><tr>${columns.map((x) => "<th>" + esc(x) + "</th>").join("")}</tr></thead><tbody>${part.map((row) => '<tr data-record="' + row[0] + '">' + row.map((x, j) => cell(x, j, row)).join("") + "</tr>").join("")}</tbody></table>`
+    : '<p style="padding:28px">' +
+      (query
+        ? "No rows match this search."
+        : plan
+          ? "No rows in this view."
+          : "Run a plan to preview your file.") +
+      "</p>";
+  $("page").textContent = part.length
+    ? (report || tab === "Source" ? "Rows " : "Preview ") +
+      (page * 8 + 1) +
+      "–" +
+      (page * 8 + part.length) +
+      " of " +
+      arr.length
+    : "0 rows";
+  $("prev").disabled = page === 0;
+  $("next").disabled = (page + 1) * 8 >= arr.length;
+  $("table").scrollTop = 0;
+  $("table").scrollLeft = 0;
+}
+function invalidate() {
+  version++;
+  dirty = true;
+  plan = report = null;
+  source = [];
+  flagged.clear();
+  updates.clear();
+  clearSearch();
+  headers = [];
+  page = 0;
+  tab = "Source";
+  $("report").innerHTML = "<p>Replan to preview the current input.</p>";
+  $("actions").replaceChildren();
+  table();
+  updateFile();
+}
+function draw() {
+  updateFile();
+  table();
+  $("model").textContent = policy
+    ? "Manual policy"
+    : engine === "ollama"
+      ? "Ollama"
+      : "MiniLM · Local";
+  const job = report || plan;
+  $("report").innerHTML =
+    `<small class="mono">${report ? "VERIFIED OUTPUT" : "PROPOSED PLAN"} · ${esc(plan.policy.strategy.toUpperCase())}</small>` +
+    (plan.model_policy &&
+    (plan.model_policy.strategy !== plan.policy.strategy ||
+      plan.model_policy.dedup !== plan.policy.dedup)
+      ? '<p role="status">Applied your explicit rules. Ollama suggested ' +
+        esc(plan.model_policy.strategy) +
+        " with " +
+        esc(plan.model_policy.dedup) +
+        " deduplication. Review the adjusted steps below.</p>"
+      : "") +
+    job.trace
+      .map(
+        (t, i) =>
+          `<div class="row step" style="animation-delay:${i * 48}ms">${ic(report ? "circle-check" : "circle-dashed")} ${t.tool === "unique" && plan.policy.dedup === "email" ? "Deduplicate by email" : steps[t.tool]}<span title="Rows affected" class="num">${t.affected}</span></div>`,
+      )
+      .join("") +
+    `<div class="stats">${["kept", "changed", "held"].map((k, i) => `<div><strong class="${i === 2 ? "amber" : ""}">${job[k]}</strong><small>${["Accepted", "Updated", "Held"][i]}</small></div>`).join("")}</div>`;
+  if (report) {
+    $("actions").innerHTML =
+      btn("clean", "Download accepted", "download", "primary") +
+      btn("held", "Download held", "file-warning") +
+      btn("audit", "Save audit record", "receipt-text", "") +
+      `<small>Verified in ${report.audit.ms} ms · SHA-256 ${report.fingerprint.slice(0, 10)}…</small>`;
+    $("clean").onclick = () => download("accepted.csv", report.clean, "text/csv");
+    $("held").onclick = () => download("held.csv", report.rejects, "text/csv");
+    $("audit").onclick = () =>
+      download("audit.json", JSON.stringify(report.audit, null, 2), "application/json");
+  } else {
+    $("actions").innerHTML =
+      btn("approve", "Approve & run", "play", "primary") +
+      "<small>Review the preview first. Approval expires in 10 min.</small>";
+    $("approve").onclick = () =>
+      task(async () => {
+        const v = version;
+        const j = await api("approve", { raw, delimiter, ref: plan.ref });
+        if (v !== version) return;
+        report = j;
+        plan.sample = [];
+        plan.issues = [];
+        clearSearch();
+        runs = j.runs;
+        page = 0;
+        tab = "Accepted";
+        draw();
+        note("Verified against the reviewed preview");
+      }, $("approve"));
+  }
+}
+async function propose(autoDefault = false) {
+  const v = version;
+  $("model").textContent = "Profiling…";
+  try {
+    const p = await api("plan", { raw, delimiter, goal: $("goal").value, engine, policy });
+    if (v !== version) return;
+    plan = p;
+    clearSearch();
+    report = null;
+    dirty = false;
+    tab = "Source";
+    page = 0;
+    headers = p.profile.header;
+    source = p.profile.sample.map((r, i) => [i + 2, ...r]);
+    flagged = new Map(p.review.held);
+    const changes = (updates = new Map(p.review.changes));
+    p.sample = [];
+    p.issues = [];
+    p.profile.sample.forEach((row, i) => {
+      const id = i + 2;
+      if (flagged.has(id)) p.issues.push([id, flagged.get(id), ...row]);
+      else p.sample.push([id, changes.has(id) ? "Updated" : "Clean", ...(changes.get(id) || row)]);
+    });
+    delete p.review;
+    delete p.profile.sample;
+    draw();
+  } catch (e) {
+    if (v !== version) return;
+    if (
+      autoDefault &&
+      e.status === 422 &&
+      e.message.startsWith("This policy needs a column named Email.")
+    ) {
+      $("goal").value = "Clean the entire spreadsheet. Hold duplicates and incomplete records.";
+      return propose();
+    }
+    invalidate();
+    $("model").textContent = "Plan unavailable";
+    throw e;
+  }
+}
+function replace(text, filename, delim) {
+  if (!text || bytes(text) > 500000) throw Error("Choose a nonempty CSV up to 500,000 bytes.");
+  raw = text;
+  name = filename;
+  delimiter = delim;
+  invalidate();
+}
+async function load(f) {
+  if (!f) return;
+  if (f.size > 500000) throw Error("Maximum file size is 500,000 bytes.");
+  let decoded;
+  try {
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer());
+  } catch {
+    throw Error("This file could not be read as UTF-8. Save it as UTF-8 CSV and retry.");
+  }
+
+  replace(decoded, f.name, f.name.toLowerCase().endsWith(".tsv") ? "\t" : ",");
+  await propose(!policy && engine === "minilm" && $("goal").value === $("goal").defaultValue);
+}
+function settings() {
+  modal(
+    "Agent settings",
+    `<label>Planner<select id="engine"><option value="minilm">MiniLM · local inference</option>${ollama ? '<option value="ollama">Ollama · configured server</option>' : ""}<option value="manual">Choose rules manually</option></select></label>
+ <label>Cleaning policy<select id="strategy"><option value="strict">Strict · require every field</option><option value="contacts">Contacts · validate and normalize emails</option><option value="preserve">Preserve · allow missing values</option><option value="minimal">Minimal · trim and check width</option></select></label>
+ <label>Deduplication<select id="dedup"><option value="full">Exact rows</option><option value="email">Email addresses</option><option value="none">Keep duplicates</option></select></label><p>Manual rules override the instruction. Ollama receives only your instruction and aggregate column statistics.</p>${btn("apply", "Apply and replan", "check", "primary")}`,
+  );
+  $("engine").value = policy ? "manual" : engine;
+  $("strategy").value = plan?.policy.strategy || "strict";
+  $("dedup").value = plan?.policy.dedup || "full";
+  $("engine").onchange = () => {
+    $("strategy").disabled = $("dedup").disabled = $("engine").value !== "manual";
+  };
+  $("engine").onchange();
+  $("apply").onclick = () =>
+    task(async () => {
+      engine = $("engine").value;
+      policy = null;
+      if (engine === "manual") {
+        policy = { strategy: $("strategy").value, dedup: $("dedup").value };
+        engine = "minilm";
+      }
+      $("goal").disabled = !!policy;
+      dialog.close();
+      invalidate();
+      await propose();
+    });
+}
+function artwork() {
+  const cv = $("dots"),
+    c = cv.getContext("2d");
+  let visible = true;
+  let last = 0,
+    f = 0,
+    frame = 0;
+  function draw(t) {
+    cancelAnimationFrame(frame);
+    if (!visible) return;
+    if (!motion.matches) frame = requestAnimationFrame(draw);
+    if (!motion.matches && t - last < 40) return;
+    if (!motion.matches) f += Math.min(45, t - last) * (working ? 0.002 : 0.00033);
+    last = t;
+    const w = cv.clientWidth,
+      h = cv.clientHeight,
+      d = Math.min(2, devicePixelRatio);
+    if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) {
+      cv.width = Math.round(w * d);
+      cv.height = Math.round(h * d);
+      c.setTransform(d, 0, 0, d, 0, 0);
+    }
+    c.clearRect(0, 0, w, h);
+    const n = Math.max(24, Math.floor(w / 9)),
+      unit = Math.min(w / n, h / 17);
+    for (let i = 0; i < n; i++)
+      for (let j = -7; j <= 7; j++) {
+        const u = (i + (f % 1)) / n,
+          a = Math.sin(i * 55 + j * 77) * 0.6;
+        const k = 1 / (1 + Math.exp((u - 0.55) * 25));
+        const x = w * u + unit * a * k;
+        const y =
+          h / 2 +
+          unit *
+            (j * (0.81 - 0.46 * Math.exp(-Math.pow((u - 0.55) * 6, 2))) +
+              k * (Math.sin(u * 8 + j * 0.23 + f * 0.8) * 2.3 + a));
+        const size =
+          unit *
+          (0.24 + 0.39 * (1 - Math.abs(j) / 10)) *
+          (0.9 + 0.17 * Math.sin(u * 15 + j * 0.25));
+        c.globalAlpha = Math.min(1, u * 9, (1 - u) * 16) * (0.52 + 0.4 * Math.cos(j * 0.16));
+        c.fillStyle =
+          (u > 0.54 && Math.abs(j) > 2) || (u < 0.54 && Math.sin(i * 5 + j * 7) > 0.42)
+            ? "#fa5612"
+            : "#1c2323";
+        c.fillRect(x, y, size, size);
+      }
+    c.globalAlpha = 1;
+  }
+  motion.addEventListener("change", () => draw(performance.now() + 60));
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    draw(performance.now() + 60);
+  }).observe(cv);
+  new ResizeObserver(() => draw(performance.now() + 60)).observe(cv);
+}
+async function init() {
+  artwork();
+  const state = await api("list");
+  runs = state.runs;
+  ollama = state.ollama;
+  $("table").onclick = (e) => {
+    const row = e.target.closest("tr[data-record]");
+    if (row && window.getSelection()?.isCollapsed !== false)
+      inspectSourceRow(Number(row.dataset.record));
+  };
+  $("findRow").onclick = () => {
+    if (!$("rowTools").hidden) {
+      clearSearch();
+      page = 0;
+      table();
+      return;
+    }
+    $("rowTools").hidden = false;
+    $("findRow").setAttribute("aria-expanded", "true");
+    $("rowSearch").focus();
+  };
+  $("clearSearch").onclick = () => {
+    clearSearch();
+    page = 0;
+    table();
+    $("findRow").focus();
+  };
+  $("rowSearch").oninput = () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      page = 0;
+      table();
+    }, 125);
+  };
+  $("rowSearch").onkeydown = (e) => {
+    if (e.key === "Escape") $("clearSearch").click();
+  };
+  $("tabs").onclick = (e) => {
+    const t = e.target.closest("[data-tab]");
+    if (t) {
+      tab = t.dataset.tab;
+      page = 0;
+      table();
+    }
+  };
+  $("prev").onclick = () => {
+    page--;
+    table();
+  };
+  $("next").onclick = () => {
+    page++;
+    table();
+  };
+  $("runs").onclick = () =>
+    modal(
+      "Run history",
+      runs.length
+        ? runs
+            .map(
+              (r, i) =>
+                `<div class="between"><div><strong>${r.kept} accepted · ${r.held} held</strong><p>${esc(r.policy.strategy)} · ${new Date(r.at * 1000).toLocaleString()}</p></div><button data-log="${i}" aria-label="Download audit record">${ic("download")}</button></div>`,
+            )
+            .join("")
+        : "<p>Approved runs appear here. Files are held only in the current page.</p>",
+    );
+  $("content").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-log]");
+    if (b)
+      download("audit.json", JSON.stringify(runs[+b.dataset.log], null, 2), "application/json");
+  });
+  $("edit").onclick = () => {
+    modal(
+      "Edit source",
+      `<label>Delimiter<select id="delimiter"><option value=",">Comma</option><option value=";">Semicolon</option><option value="tab">Tab</option></select></label><label>CSV with header<textarea id="raw" rows="12" spellcheck="false"></textarea></label>${btn("update", "Preview changes", "check", "primary")}`,
+      true,
+    );
+    $("delimiter").value = delimiter === "\t" ? "tab" : delimiter;
+    $("raw").value = raw;
+    $("update").onclick = () =>
+      task(async () => {
+        replace(
+          $("raw").value,
+          "edited.csv",
+          $("delimiter").value === "tab" ? "\t" : $("delimiter").value,
+        );
+        dialog.close();
+        await propose();
+      });
+  };
+  $("config").onclick = settings;
+  $("goal").oninput = () => {
+    if (!dirty) invalidate();
+    else version++;
+  };
+  $("plan").onclick = () => task(propose, $("plan"));
+  $("help").onclick = () =>
+    modal(
+      "How it works",
+      "<p>Import or drop a UTF-8 CSV under 500 KB with up to 10,000 rows and 50 unique headers. Use Edit to paste data or change the delimiter.</p><p>The agent selects from bounded tools. Tap a row to compare original and proposed fields. Find searches the selected tab. Review the steps and affected counts, then approve the exact file. The isolated worker repeats the plan and checks both exports against the preview.</p><p>Blank values, email case and duplicates depend on your selected policy. Held rows retain the original fields as JSON. Spreadsheet formula prefixes, including minus signs, are escaped as text. Keep your original file.</p>",
+    );
+  $("upload").onclick = () => $("file").click();
+  $("file").onchange = (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    task(() => load(f));
+  };
+  $("sample").onclick = () =>
+    task(async () => {
+      replace(example, "contacts.csv", ",");
+      $("goal").value = $("goal").defaultValue;
+      $("goal").disabled = false;
+      engine = "minilm";
+      policy = null;
+      await propose();
+    });
+  $("drop").ondragover = (e) => {
+    e.preventDefault();
+    $("drop").classList.add("drag");
+  };
+  $("drop").ondragleave = () => $("drop").classList.remove("drag");
+  $("drop").ondrop = (e) => {
+    e.preventDefault();
+    $("drop").classList.remove("drag");
+    task(() => load(e.dataTransfer.files[0]));
+  };
+  if (!account.guest) {
+    raw = "";
+    name = "Choose a file";
+    invalidate();
+    $("goal").value = "Clean the entire spreadsheet.";
+  } else await task(propose);
+}
+boot();

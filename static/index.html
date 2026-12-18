@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sieve · Import lab</title>
+    <link rel="icon" href="/static/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/common.css" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="/static/common.js" defer></script>
+    <script src="/static/client.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="between bar">
+        <div class="brand">
+          <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" fill="#fa591c">
+            <path d="M9 2h26l-6 8H3zm-7 12h32l-6 8H2zm5 12h26l-6 8H1z" />
+          </svg>
+          Sieve
+        </div>
+        <div class="row">
+          <button class="flat" id="runs" aria-label="Run history">
+            <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#history" /></svg>
+            <span class="desktop">Run history</span>
+          </button>
+          <button id="help" class="iconbtn" aria-label="How it works">
+            <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#circle-help" /></svg>
+          </button>
+          <div class="sep"></div>
+          <button id="account" title="Workspace"></button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="headline">
+          <div class="mono eyebrow">
+            <i></i>
+            DATA WORKSPACE
+          </div>
+          <h1>
+            Import lab
+            <span>.</span>
+          </h1>
+          <p>Clean a CSV, review the changes and export verified rows.</p>
+        </div>
+        <canvas id="dots" aria-hidden="true"></canvas>
+      </section>
+      <div class="layout">
+        <div class="stack left">
+          <section class="panel source enter" id="drop">
+            <div class="between file">
+              <div class="row grow">
+                <div class="fileicon">
+                  <svg aria-hidden="true" class="icon">
+                    <use href="/static/icons.svg#file-spreadsheet" />
+                  </svg>
+                </div>
+                <div class="grow">
+                  <h2 id="filename">contacts.csv</h2>
+                  <small id="bytes"></small>
+                </div>
+              </div>
+              <input type="file" accept=".csv,.tsv,text/csv" hidden id="file" />
+              <button class="outline" id="upload">
+                <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#upload" /></svg>
+                Import CSV
+              </button>
+            </div>
+            <div class="between tabs">
+              <div class="row" id="tabs"></div>
+              <button
+                class="iconbtn"
+                id="edit"
+                title="Edit or paste CSV"
+                aria-label="Edit or paste CSV"
+              >
+                <svg aria-hidden="true" class="icon">
+                  <use href="/static/icons.svg#square-pen" />
+                </svg>
+              </button>
+            </div>
+            <div id="rowTools" hidden class="row">
+              <input
+                type="search"
+                id="rowSearch"
+                aria-label="Search rows"
+                placeholder="Find a value or row number…"
+                maxlength="128"
+              />
+              <button class="iconbtn" id="clearSearch" aria-label="Close row search">
+                <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#x" /></svg>
+              </button>
+            </div>
+            <div class="scroll" id="table" tabindex="0" aria-label="Data preview"></div>
+            <div class="between footer">
+              <span id="page" aria-live="polite"></span>
+              <button
+                id="findRow"
+                aria-expanded="false"
+                aria-controls="rowTools"
+                title="Search rows"
+              >
+                Find
+              </button>
+              <div class="row">
+                <button id="prev" aria-label="Previous rows" class="iconbtn">
+                  <svg aria-hidden="true" class="icon">
+                    <use href="/static/icons.svg#chevron-left" />
+                  </svg>
+                </button>
+                <button id="next" aria-label="Next rows" class="iconbtn">
+                  <svg aria-hidden="true" class="icon">
+                    <use href="/static/icons.svg#chevron-right" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </section>
+          <div class="between footnotes">
+            <small class="row">
+              <svg aria-hidden="true" class="icon">
+                <use href="/static/icons.svg#shield-check" />
+              </svg>
+              CSV contents stay out of the database.
+            </small>
+            <button id="sample">
+              <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#rotate-ccw" /></svg>
+              Load sample
+            </button>
+          </div>
+        </div>
+        <aside class="panel enter">
+          <div class="between agent">
+            <h2 class="row">
+              <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#workflow" /></svg>
+              Cleaning agent
+            </h2>
+            <button id="config" class="iconbtn" aria-label="Agent settings" title="Agent settings">
+              <svg aria-hidden="true" class="icon">
+                <use href="/static/icons.svg#sliders-horizontal" />
+              </svg>
+            </button>
+          </div>
+          <div class="stack work">
+            <label class="mono" for="goal">INSTRUCTION</label>
+            <textarea rows="3" id="goal" maxlength="300" spellcheck="false">
+Prepare a mailing list. Normalize emails and remove duplicates by email.</textarea>
+            <div class="between">
+              <div class="status" id="model">MiniLM · Local</div>
+              <button id="plan" class="outline">
+                <svg aria-hidden="true" class="icon">
+                  <use href="/static/icons.svg#refresh-cw" />
+                </svg>
+                Replan
+              </button>
+            </div>
+            <div id="report"></div>
+            <div id="actions" class="stack"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <dialog id="dialog" aria-labelledby="modaltitle">
+      <div class="between" id="modalhead">
+        <h2 id="modaltitle"></h2>
+        <button id="close" aria-label="Close" class="iconbtn">
+          <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#x" /></svg>
+        </button>
+      </div>
+      <div id="content" class="stack"></div>
+      <p id="issue" role="alert"></p>
+    </dialog>
+    <div role="status" id="notice"></div>
+  </body>
+</html>

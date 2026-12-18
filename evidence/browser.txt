@@ -1,0 +1,11 @@
+Browser workflows and automated accessibility scans on the initial demo view.
+Empty brackets indicate zero findings in the automated scan.
+
+Sieve chromium 1440 axe []
+Sieve chromium 1440 PASS
+Sieve chromium 390 axe []
+Sieve chromium 390 PASS
+Sieve firefox 1440 axe []
+Sieve firefox 1440 PASS
+Sieve firefox 390 axe []
+Sieve firefox 390 PASS

@@ -1,0 +1,9 @@
+{
+  "app": "Sieve",
+  "scenarios": 24,
+  "concurrency": 2,
+  "total_s": 1.11,
+  "median_ms": 90.53,
+  "p95_ms": 101.36,
+  "max_ms": 103.33
+}

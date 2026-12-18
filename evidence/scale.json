@@ -1,0 +1,72 @@
+{
+  "method": "Median of three run medians per version. Reversed order in round two. One warmup per disposable server. Timed loopback HTTP including JSON decoding. Excludes process startup, seeding and browser.",
+  "python": "3.12.16",
+  "scenario_sha256": "d025c52667f5dea1a92576321af4b86b98e5a6dea6f6b77e5fc685a80560b6be",
+  "baseline_zip_sha256": "9fadd777f467b0fad6c61273016a9b3a52e6a4119a235c1243a48ab42a8f8d56",
+  "median_v20_ms": 392.69,
+  "median_v21_ms": 271.96,
+  "baseline_runs": [
+    {
+      "app": "Sieve",
+      "workload": "6001-row CSV, profile, preview, verify and export",
+      "scenarios": 12,
+      "concurrency": 1,
+      "total_s": 5.07,
+      "median_ms": 416.73,
+      "p95_ms": 475.15,
+      "max_ms": 475.15
+    },
+    {
+      "app": "Sieve",
+      "workload": "6001-row CSV, profile, preview, verify and export",
+      "scenarios": 12,
+      "concurrency": 1,
+      "total_s": 5.05,
+      "median_ms": 392.69,
+      "p95_ms": 523.28,
+      "max_ms": 523.28
+    },
+    {
+      "app": "Sieve",
+      "workload": "6001-row CSV, profile, preview, verify and export",
+      "scenarios": 12,
+      "concurrency": 1,
+      "total_s": 4.5,
+      "median_ms": 374.39,
+      "p95_ms": 410.95,
+      "max_ms": 410.95
+    }
+  ],
+  "release_runs": [
+    {
+      "app": "Sieve",
+      "workload": "6001-row CSV, profile, preview, verify and export",
+      "scenarios": 12,
+      "concurrency": 1,
+      "total_s": 3.7,
+      "median_ms": 299.76,
+      "p95_ms": 370.88,
+      "max_ms": 370.88
+    },
+    {
+      "app": "Sieve",
+      "workload": "6001-row CSV, profile, preview, verify and export",
+      "scenarios": 12,
+      "concurrency": 1,
+      "total_s": 3.38,
+      "median_ms": 271.96,
+      "p95_ms": 410.06,
+      "max_ms": 410.06
+    },
+    {
+      "app": "Sieve",
+      "workload": "6001-row CSV, profile, preview, verify and export",
+      "scenarios": 12,
+      "concurrency": 1,
+      "total_s": 3.25,
+      "median_ms": 261.28,
+      "p95_ms": 319.16,
+      "max_ms": 319.16
+    }
+  ]
+}
