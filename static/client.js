@@ -262,6 +262,18 @@ function draw() {
       )
       .join("") +
     `<div class="stats">${["kept", "changed", "held"].map((k, i) => `<div><strong class="${i === 2 ? "amber" : ""}">${job[k]}</strong><small>${["Accepted", "Updated", "Held"][i]}</small></div>`).join("")}</div>`;
+  if (job.kept + job.held) {
+    const bar = document.createElement("div");
+    bar.className = "split";
+    bar.setAttribute("aria-hidden", "true");
+    for (const count of [job.kept, job.held]) {
+      const segment = document.createElement("i");
+      segment.style.flex = String(count);
+      segment.hidden = !count;
+      bar.append(segment);
+    }
+    $("report").append(bar);
+  }
   if (report) {
     $("actions").innerHTML =
       btn("clean", "Download accepted", "download", "primary") +
@@ -391,9 +403,9 @@ function artwork() {
     frame = 0;
   function draw(t) {
     cancelAnimationFrame(frame);
-    if (!visible) return;
+    if (!visible || document.hidden) return;
     if (!motion.matches) frame = requestAnimationFrame(draw);
-    if (!motion.matches && t - last < 40) return;
+    if (!motion.matches && t - last < 1000 / 64) return;
     if (!motion.matches) f += Math.min(45, t - last) * (working ? 0.002 : 0.00033);
     last = t;
     const w = cv.clientWidth,
@@ -405,32 +417,35 @@ function artwork() {
       c.setTransform(d, 0, 0, d, 0, 0);
     }
     c.clearRect(0, 0, w, h);
-    const n = Math.max(24, Math.floor(w / 9)),
-      unit = Math.min(w / n, h / 17);
-    for (let i = 0; i < n; i++)
-      for (let j = -7; j <= 7; j++) {
-        const u = (i + (f % 1)) / n,
-          a = Math.sin(i * 55 + j * 77) * 0.6;
-        const k = 1 / (1 + Math.exp((u - 0.55) * 25));
-        const x = w * u + unit * a * k;
-        const y =
-          h / 2 +
-          unit *
-            (j * (0.81 - 0.46 * Math.exp(-Math.pow((u - 0.55) * 6, 2))) +
-              k * (Math.sin(u * 8 + j * 0.23 + f * 0.8) * 2.3 + a));
-        const size =
-          unit *
-          (0.24 + 0.39 * (1 - Math.abs(j) / 10)) *
-          (0.9 + 0.17 * Math.sin(u * 15 + j * 0.25));
-        c.globalAlpha = Math.min(1, u * 9, (1 - u) * 16) * (0.52 + 0.4 * Math.cos(j * 0.16));
-        c.fillStyle =
-          (u > 0.54 && Math.abs(j) > 2) || (u < 0.54 && Math.sin(i * 5 + j * 7) > 0.42)
-            ? "#fa5612"
-            : "#1c2323";
-        c.fillRect(x, y, size, size);
-      }
-    c.globalAlpha = 1;
+    // A fan of two paths. The sheets open when the user previews a new plan.
+    const theta = .5+.5*Math.sin(f*3);
+    const narrow = w/h<1.8;
+    c.save();
+    c.translate(w*.51,h*.46);
+    const scale = Math.min(w/480,h/165);
+    c.scale(scale,scale);
+    const count = narrow ? 23 : 38;
+    for(let i=0; i<count; i++){
+      const u = i/(count-1);
+      const a = u*Math.PI*1.32+f*.9;
+      const x = (u-.5)*382;
+      const y = 21*Math.cos(a*1.65) + (u-.5)*14;
+      const bend = .36*Math.sin(a) -.24;
+      c.save();
+      c.translate(x,y);c.rotate(bend);
+      const depth = 10+24*(.5+.5*Math.cos(a));
+      const tall = 36+15*Math.sin(a+.6)+7*theta;
+      const tint = u<.44 ? ["#202a27","#75817b"] : ["#ff4205","#ffad60"];
+      const grad=c.createLinearGradient(-depth,-tall,depth,tall);
+      grad.addColorStop(0,tint[1]);grad.addColorStop(.48,tint[0]);grad.addColorStop(1,tint[1]);
+      c.fillStyle = grad; c.strokeStyle="#fff9"; c.lineWidth=1;
+      c.beginPath();c.moveTo(-depth,-tall+14);c.lineTo(depth,-tall-10);
+      c.lineTo(depth,tall-14);c.lineTo(-depth,tall+10);c.closePath();
+      c.globalAlpha=.86;c.fill();c.globalAlpha=.7;c.stroke();c.restore();
+    }
+    c.restore();
   }
+  document.addEventListener("visibilitychange", () => draw(performance.now()));
   motion.addEventListener("change", () => draw(performance.now() + 60));
   new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;

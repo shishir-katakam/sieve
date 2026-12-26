@@ -655,3 +655,55 @@ tbody tr.corrected td:first-child {
 #correctValue {
   font-size: 16px;
 }
+
+/* A paper surface and a translucent orange sorting fan. */
+:root { --bg:#f6f4ed; --ink:#20211f; --muted:#585951; --line:#282c231c; --accent:#fa5213; --faint:#eeeee7; }
+body {
+  background:radial-gradient(ellipse at 77% 14%,#ffdcb688,transparent 45%),
+  linear-gradient(130deg,#f9f9f4,#f1efe7);min-height:100dvh;
+}
+header {background:#fffffc77;backdrop-filter:var(--frost);border-color:#191d160f;}
+.hero {min-height:184px}
+.headline h1 {letter-spacing:-.075em;font-weight:700;line-height:1.04; font-size:clamp(42px,4.7vw,70px);}
+.headline p {font-size:15px; color:#4d504a}
+.eyebrow {letter-spacing:.15em}
+.panel {border-radius:25px;background:#ffffffb8;backdrop-filter:var(--frost);border-color:#fff;
+  box-shadow:inset 0 1px #fff,0 2px 5px #362a1b06,0 17px 45px -26px #2e210d38;}
+.file,.agent {border-color:var(--line);background:linear-gradient(95deg,#ffffff80,#ffffff12)}
+.fileicon {background:#e5eee2;color:#244b35;border-radius:13px;}
+button,button.primary,.outline {border-radius:18px;}
+button.primary {background:#1c1f1a;box-shadow:0 3px 6px #2a1c0f16,inset 0 1px #ffffff24;}
+button.primary .icon {color:#ff915b;}
+#upload {background:#fff;border:1px solid #20201924}
+#instruction {background:#f6f6f0; border-radius:15px; padding:14px; font-size:14px;line-height:1.55}
+#tabs {padding:4px;border-radius:18px;background:#2421160a;gap:2px;}
+#tabs button {border-radius:14px;padding:9px 11px;height:auto;color:#51534c}
+#tabs .active {background:#fff;color:#1b211a;box-shadow:0 1px 4px #251e141f;}
+#tabs .active:after {display:none}
+#tabs .num {background:transparent;color:inherit;}
+#tabs [data-tab=Held].active {color:#9a3104;background:#ffeadb}
+#tabs [data-tab=Accepted].active {color:#18482e;background:#e1f4e4}
+.tabs {padding-block:8px;}
+#report .stats {border-radius:16px; background:#f7f6ef;overflow:hidden;}
+#report .split {display:flex; gap:3px;height:6px;overflow:hidden;border-radius:6px;margin:9px 0 0}
+.split i {background:#205941;transform-origin:left}
+.split i:last-child {background:repeating-linear-gradient(105deg,#fa5514 0 4px,#ffbc8d 4px 6px);}
+#report .amber {color:#a3370b;}
+th {background:#f2f1eb;}
+#table tr[data-record] {transition:background .16s;}
+#table tr[data-record]:hover {background:#f3f1e9;}
+@media(max-width:830px) {
+  .hero {min-height:154px;} .panel{border-radius:20px;}
+  .headline p {font-size:13px}.tabs {padding-inline:12px} #tabs button {padding-inline:7px;}
+}
+@media(max-width:460px){
+  #dots,.hero #dots {display:block; width:36%;opacity:.96;}
+  .headline h1 {font-size:clamp(34px,9vw,40px);}
+  .tabs {padding-inline:8px;} #tabs button {padding-inline:5px;font-size:12px;gap:2px;}
+}
+@media(max-width:360px){#tabs .num {display:none}}
+@media(prefers-reduced-motion:no-preference){
+  #table tbody tr {animation:arrive .32s var(--ease) both;}
+  #report .split i {animation:sortBar .55s var(--ease) both;}
+  @keyframes sortBar {from {scale:0 1}}
+}

@@ -2,7 +2,9 @@
 
 Inspect a CSV, turn an instruction into a constrained cleaning plan and approve a reproducible export. The sandbox never accepts arbitrary Python, shell commands or SQL. The agent cannot choose its own permissions.
 
-**Release 2.2** · Independent, single-host application
+**Interface update 2.3** · Independent, single-host application
+
+Review the accepted and held counts in a proportional bar before approval. The two groups use separate files. The updated count overlaps the accepted rows and is excluded from the bar. Motion follows your device’s reduced-motion setting.
 
 ## Quick start
 
@@ -69,6 +71,7 @@ python evaluate.py
 python -m pip install playwright==1.62.0
 python -m playwright install chromium firefox
 python browser_check.py
+python layout_check.py
 ```
 
 Set AXE to a local axe.min.js path before running the browser check to include automated accessibility scans. Browser checks exercise the main flow at desktop and mobile widths, check layout overflow at nine widths between 320 and 1440 CSS pixels, and use reduced motion on mobile.
