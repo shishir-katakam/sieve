@@ -2,6 +2,7 @@
 import base64
 import codecs
 import json
+import _strptime  # datetime.strptime imports this lazily; load it before seccomp.
 import resource
 import sys
 
