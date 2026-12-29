@@ -253,16 +253,20 @@ def _phone(value: str):
 def _mask(value: str) -> str:
     if not value:
         return value
-    if EMAIL_RE.fullmatch(value):
+    if value.count("@") == 1 and re.fullmatch(r"[^@\\s]+@[^@\\s]+", value):
         local, domain = value.split("@", 1)
-        return (local[:2] + "***@" + domain[:1] + "***")
+        domain_label = domain.split(".", 1)[0]
+        return local[:2] + "***@" + domain_label[:1] + "***"
+    compact = re.sub(r"[^A-Za-z0-9]", "", value).upper()
+    if PAN_RE.fullmatch(compact):
+        return compact[:2] + "*****" + compact[-3:]
     digits = re.sub(r"\D", "", value)
+    if len(digits) == 13 and digits.startswith("0091"):
+        return "XXXXXXXXX" + digits[-4:]
     if len(digits) == 12 and digits.isdigit():
         return ("XXXXXXXX" if digits.startswith("91") else "XXXX XXXX ") + digits[-4:]
-    if PAN_RE.fullmatch(value.upper()):
-        return value[:2] + "*****" + value[-3:]
-    if len(digits) in (10, 12, 13) and (value.strip().startswith("+") or len(digits) == 10):
-        return "X" * max(0, len(digits) - 4) + digits[-4:]
+    if len(digits) == 10:
+        return "XXXXXX" + digits[-4:]
     return value
 
 
@@ -274,9 +278,10 @@ def detect_pii(rows: list[dict[str, str]]) -> dict[str, int]:
             key = column.casefold()
             phone_field = any(token in key for token in ("phone", "mobile", "telephone"))
             aadhaar_field = any(token in key for token in ("aadhaar", "aadhar", "uid"))
-            if EMAIL_RE.fullmatch(v):
+            if v.count("@") == 1 and re.fullmatch(r"[^@\\s]+@[^@\\s]+", v):
                 counts["email"] += 1
-            if PAN_RE.fullmatch(v.upper()):
+            compact = re.sub(r"[^A-Za-z0-9]", "", v).upper()
+            if PAN_RE.fullmatch(compact):
                 counts["pan"] += 1
             digits = re.sub(r"\D", "", v)
             if len(digits) == 12 and (aadhaar_field or not phone_field and not digits.startswith("91")):
