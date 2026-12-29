@@ -523,6 +523,7 @@ class AdvancedWorkspace(unittest.TestCase):
         }
 
     def test_member_preview_admin_approval_and_all_exports(self):
+        import base64
         profile = self.member.post(
             "/advanced/profile",
             json={"filename": self.upload["filename"], "content_b64": self.upload["content_b64"]},
