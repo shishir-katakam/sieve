@@ -622,11 +622,26 @@ def run_due_schedules():
                           "Scheduled natural-language instruction could not be compiled into a typed operation.")
                     cleaned = clean_rows(headers, rows, operations, mask_pii=True)
                     payload = public_result(headers, cleaned, operations)
-                    version = create_version(item["uploaded_by"], item["filename"], source_format, payload,
-                                             {"operations": operations, "typed_rule": rule, "schema_mapping": schema_mapping, "schedule_id": schedule["id"]},
-                                             schedule["owner"])
+                    version_id = secrets.token_hex(16)
+                    version_created = int(time.time())
+                    version_policy = {
+                        "operations": operations, "typed_rule": rule,
+                        "schema_mapping": schema_mapping, "schedule_id": schedule["id"],
+                    }
                     with db(True) as conn:
-                        conn.execute("update advanced_inbox set processed=1,content=x'' where id=?", (item["id"],))
+                        conn.execute(
+                            "insert into advanced_versions(id,owner,created,filename,source_format,content,quality,policy,parent_id,approved_by) values(?,?,?,?,?,?,?,?,?,?)",
+                            (version_id, item["uploaded_by"], version_created, item["filename"], source_format,
+                             json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                             json.dumps(payload["quality"], separators=(",", ":")),
+                             json.dumps(version_policy, ensure_ascii=False, separators=(",", ":")),
+                             None, schedule["owner"]),
+                        )
+                        updated = conn.execute(
+                            "update advanced_inbox set processed=1,content=x'',error=null where id=? and processed=0",
+                            (item["id"],),
+                        ).rowcount
+                        check(updated == 1, "Scheduled upload was already processed.", 409)
                 except Exception as exc:
                     with db(True) as conn:
                         conn.execute("update advanced_inbox set processed=1,content=x'',error=? where id=?", (str(exc)[:300], item["id"]))
