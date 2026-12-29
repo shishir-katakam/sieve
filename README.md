@@ -1,8 +1,8 @@
-# Sieve · Sandboxed CSV cleaning agent
+# Sieve · Sandboxed data cleaning workspace
 
 Use Sieve's original sandboxed CSV workflow or the expanded data-quality workspace for CSV, TSV, Excel and JSON datasets. Both workflows use explicit cleaning operations and review before export; no user-provided Python, shell commands or SQL are executed.
 
-**Interface update 2.3** · Independent, single-host application
+**Interface update 2.4** · Independent, single-host application
 
 Review the accepted and held counts in a proportional bar before approval. The two groups use separate files. The updated count overlaps the accepted rows and is excluded from the bar. Motion follows your device’s reduced-motion setting.
 
@@ -103,7 +103,7 @@ Run the following in the activated environment. The tests and benchmark start wi
 python -m unittest -v
 python benchmark.py
 python scale_check.py
-python evaluate.py
+python evaluate.py --details
 python -m pip install playwright==1.62.0
 python -m playwright install chromium firefox
 python browser_check.py
@@ -112,7 +112,7 @@ python layout_check.py
 
 Set AXE to a local axe.min.js path before running the browser check to include automated accessibility scans. Browser checks exercise the main flow at desktop and mobile widths, check layout overflow at nine widths between 320 and 1440 CSS pixels, and use reduced motion on mobile.
 
-The local model and deterministic constraints selected both expected settings on 20/20 small policy fixtures, with 12 development and 8 additional cases. The initial 12-case run missed two instructions about required fields. Release 2.2 was exercised against a running local Ollama instance with the default Qwen model. The instruction and aggregate statistics are sent to Ollama. Review the effective policy before approval. Use `python check_ollama.py` against a trusted local instance to repeat the integration test. Worker tests check denied file and socket operations, timeout recovery, formula escaping, multi-line cells, stale inputs and simultaneous approvals. These are targeted tests, not a sandbox certification.
+The expanded planner fixture contains 120 labelled instruction cases covering strict, preserve, contacts and minimal strategies with independent duplicate handling. Run `python evaluate.py --details` to measure MiniLM exact-match accuracy. To compare with Ollama, configure `OLLAMA_URL` and `OLLAMA_MODEL` for a trusted local server, then run the same command; the report records Ollama as not run when it is not configured. Accuracy is measured as an exact match of both strategy and deduplication policy. These are curated synthetic cases, not a production benchmark. The earlier 2.2 Ollama integration check remains historical; run `python check_ollama.py` to repeat it. Worker tests check denied file and socket operations, timeout recovery, formula escaping, multi-line cells, stale inputs and simultaneous approvals. These are targeted tests, not a sandbox certification.
 
 One local run measured a preview and approval of a 251-row CSV with one duplicate. With 2 concurrent clients and 24 completed scenarios, median elapsed time was 90.53 ms and the 95th percentile was 101.36 ms. These are loopback measurements after warm-up, including HTTP. They exclude network latency outside the test machine and are not a service guarantee.
 
