@@ -165,7 +165,10 @@ def mask_schema(schema):
 def public_result(headers, cleaned, operations):
     return {
         "headers": headers,
-        "rows": cleaned["export_rows"],
+        "rows": [
+            {h: mask_value(row.get(h, "")) for h in headers}
+            for row in cleaned["raw_export_rows"]
+        ],
         "held": [
             {"record": row["record"], "reason": row["reason"],
              "values": [mask_value(v) for v in row["values"]]}
