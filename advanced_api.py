@@ -249,22 +249,33 @@ def advanced_pending(account=Depends(user)):
 @app.post("/advanced/approve")
 def advanced_approve(x: Approve, account=Depends(user)):
     admin(account["id"])
+    now = int(time.time())
     with db(True) as conn:
         row = conn.execute(
             "select * from advanced_plans where id=? and status='pending' and expires>=?",
-            (x.ref, time.time()),
+            (x.ref, now),
         ).fetchone()
         check(row, "Review expired, already approved or not found.", 409)
         payload = json.loads(row["payload"])
+        changed = conn.execute(
+            "update advanced_plans set status='approved',reviewed_by=?,reviewed_at=? where id=? and status='pending' and expires>=?",
+            (account["id"], now, x.ref, now),
+        ).rowcount
+        check(changed == 1, "Another administrator already processed this review.", 409)
+        version_id = secrets.token_hex(16)
+        policy = {"operations": payload["data"]["operations"], "typed_rule": payload.get("rule")}
         conn.execute(
-            "update advanced_plans set status='approved',reviewed_by=?,reviewed_at=? where id=? and status='pending'",
-            (account["id"], int(time.time()), x.ref),
+            "insert into advanced_versions(id,owner,created,filename,source_format,content,quality,policy,parent_id,approved_by) values(?,?,?,?,?,?,?,?,?,?)",
+            (version_id, row["owner"], now, row["filename"], payload["format"],
+             json.dumps(payload["data"], ensure_ascii=False, separators=(",", ":")),
+             json.dumps(payload["data"]["quality"], separators=(",", ":")),
+             json.dumps(policy, ensure_ascii=False, separators=(",", ":")),
+             None, account["id"]),
         )
-    version = create_version(
-        row["owner"], row["filename"], payload["format"], payload["data"],
-        {"operations": payload["data"]["operations"], "typed_rule": payload["rule"]},
-        account["id"],
-    )
+    version = {
+        "id": version_id, "created": now, "filename": row["filename"],
+        "quality": payload["data"]["quality"], "parent_id": None,
+    }
     return {"approved": True, "version": version}
 
 
