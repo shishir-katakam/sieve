@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 import secrets
 import sqlite3
@@ -371,7 +372,7 @@ def build_json(payload):
                             value = int(numeric)
                         else:
                             as_float = float(numeric)
-                            if __import__("math").isfinite(as_float):
+                            if math.isfinite(as_float):
                                 value = as_float
                 except (InvalidOperation, OverflowError, ValueError):
                     pass
