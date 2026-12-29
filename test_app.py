@@ -707,6 +707,8 @@ class AdvancedWorkspace(unittest.TestCase):
                   "content_b64": base64.b64encode(b"name\nA").decode("ascii")},
         )
         self.assertEqual(response.status_code, 429)
+        with base.db(True) as conn:
+            conn.execute("update advanced_inbox set processed=1,content=x'' where schedule_id=?", (sid,))
 
     def test_weekly_inbox_enforces_workspace_queue_limit(self):
         import base64
@@ -729,3 +731,5 @@ class AdvancedWorkspace(unittest.TestCase):
                   "content_b64": base64.b64encode(b"name\nA").decode("ascii")},
         )
         self.assertEqual(response.status_code, 429)
+        with base.db(True) as conn:
+            conn.execute("update advanced_inbox set processed=1,content=x'' where schedule_id=?", (sid,))
