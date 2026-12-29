@@ -60,6 +60,48 @@ MAX_B64 = 1_400_000
 scheduler_stop = threading.Event()
 scheduler_thread = None
 
+advanced_workers = threading.BoundedSemaphore(2)
+
+
+def advanced_sandbox(action, filename, content, *, goal="", date_order="DMY", missing=None, use_fuzzy=True):
+    check(advanced_workers.acquire(False), "All advanced workers are busy.", 503)
+    try:
+        payload = {
+            "action": action,
+            "filename": filename,
+            "content_b64": base64.b64encode(content).decode("ascii"),
+            "goal": goal,
+            "date_order": date_order,
+            "missing": missing or {},
+            "use_fuzzy": use_fuzzy,
+        }
+        with tempfile.TemporaryDirectory() as working_dir:
+            result = subprocess.run(
+                [sys.executable, "-B", "-E", "-s", str(root / "advanced_worker.py")],
+                input=json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+                capture_output=True,
+                timeout=15,
+                cwd=working_dir,
+                env={},
+            )
+        check(
+            result.returncode == 0,
+            "Advanced worker unavailable or resource limit reached. Check libseccomp support.",
+            503,
+        )
+        try:
+            response = json.loads(result.stdout)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise HTTPException(503, "Advanced worker returned an invalid response.") from exc
+        check("error" not in response, response.get("error", "Invalid advanced upload."))
+        return response
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(408, "Advanced worker timed out.") from exc
+    finally:
+        advanced_workers.release()
+
+
+
 
 class AdvancedPlan(Data):
     filename: str = Field(min_length=1, max_length=256)
@@ -168,6 +210,7 @@ class ProfileRequest(Data):
 
 
 @app.post("/advanced/profile")
+def advanced_profile(x: ProfileRequest, account=Depends(user)):
     content = decode_upload(x.content_b64)
     profile = advanced_sandbox("profile", x.filename, content)
     return {
@@ -181,11 +224,18 @@ class ProfileRequest(Data):
         "size_bytes": len(content),
     }
 
+
 @app.post("/advanced/plan")
+def advanced_plan(x: AdvancedPlan, account=Depends(user)):
     content = decode_upload(x.content_b64)
     worker_result = advanced_sandbox(
-        "clean", x.filename, content, goal=x.goal, date_order=x.date_order,
-        missing=x.missing or {}, use_fuzzy=x.use_fuzzy,
+        "clean",
+        x.filename,
+        content,
+        goal=x.goal,
+        date_order=x.date_order,
+        missing=x.missing or {},
+        use_fuzzy=x.use_fuzzy,
     )
     headers = worker_result["headers"]
     source_format = worker_result["source_format"]
@@ -195,8 +245,7 @@ class ProfileRequest(Data):
     rule = worker_result["rule"]
     cleaned = worker_result["cleaned"]
     payload = public_result(headers, cleaned, operations)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+
     source_hash = hashlib.sha256(content).hexdigest()
     plan_id = secrets.token_hex(16)
     created = int(time.time())
@@ -204,32 +253,57 @@ class ProfileRequest(Data):
         conn.execute("delete from advanced_plans where expires<?", (created,))
         conn.execute(
             "insert into advanced_plans(id,owner,created,expires,filename,source_hash,payload,status) values(?,?,?,?,?,?,?,'pending')",
-            (plan_id, account["id"], created, created + 3600, x.filename, source_hash,
-             json.dumps({"format": source_format, "data": payload, "rule": rule, "goal": x.goal, "schema_mapping": schema_mapping}, ensure_ascii=False, separators=(",", ":"))),
+            (
+                plan_id,
+                account["id"],
+                created,
+                created + 3600,
+                x.filename,
+                source_hash,
+                json.dumps(
+                    {
+                        "format": source_format,
+                        "data": payload,
+                        "rule": rule,
+                        "goal": x.goal,
+                        "schema_mapping": schema_mapping,
+                    },
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ),
+            ),
         )
-    return JSONResponse({
-        "ref": plan_id,
-        "status": "pending_admin_review" if account.get("role") != "admin" else "ready_for_approval",
-        "role": account.get("role", "member"),
-        "filename": x.filename,
-        "source_format": source_format,
-        "source_hash": source_hash,
-        "schema": mask_schema(schema),
-        "schema_mapping": schema_mapping,
-        "typed_rule": rule,
-        "instruction": {"text": x.goal, "status": "compiled" if rule else ("unsupported" if x.goal.strip() else "none"), "operation": rule},
-        "quality": payload["quality"],
-        "invalid_counts": payload["invalid_counts"],
-        "duplicates_removed": payload["duplicates_removed"],
-        "outliers": payload["outliers"][:50],
-        "pii": payload["pii"],
-        "preview": {
-            "accepted": payload["rows"][:12], "held": payload["held"][:12],
-            "flagged": payload["flagged"][:30], "filled": payload["filled"][:50],
-        },
-        "operations": operations,
-        "expires_at": created + 3600,
-    })
+    return JSONResponse(
+        {
+            "ref": plan_id,
+            "status": "pending_admin_review" if account.get("role") != "admin" else "ready_for_approval",
+            "role": account.get("role", "member"),
+            "filename": x.filename,
+            "source_format": source_format,
+            "source_hash": source_hash,
+            "schema": mask_schema(schema),
+            "schema_mapping": schema_mapping,
+            "typed_rule": rule,
+            "instruction": {
+                "text": x.goal,
+                "status": "compiled" if rule else ("unsupported" if x.goal.strip() else "none"),
+                "operation": rule,
+            },
+            "quality": payload["quality"],
+            "invalid_counts": payload["invalid_counts"],
+            "duplicates_removed": payload["duplicates_removed"],
+            "outliers": payload["outliers"][:50],
+            "pii": payload["pii"],
+            "preview": {
+                "accepted": payload["rows"][:12],
+                "held": payload["held"][:12],
+                "flagged": payload["flagged"][:30],
+                "filled": payload["filled"][:50],
+            },
+            "operations": operations,
+            "expires_at": created + 3600,
+        }
+    )
 
 
 @app.get("/advanced/pending")
