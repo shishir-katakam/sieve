@@ -68,7 +68,7 @@ def canonical_headers(headers: list[str]) -> tuple[list[str], dict[str, str]]:
     return result, mapping
 
 
-def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[str, str]], str]:
+def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[str, str]], str, dict[str, str]]:
     if not content or len(content) > 1_000_000:
         raise ValueError("Choose a non-empty file up to 1 MB.")
     name = filename.casefold()
@@ -87,7 +87,7 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
         headers, mapping = _normalise_rows(source_headers)
         records = [{mapping[str(k)]: _text(v) for k, v in row.items()} for row in value]
         _validate_dataset(headers, records)
-        return headers, records, "json"
+        return headers, records, "json", mapping
     if name.endswith(".xlsx"):
         try:
             from openpyxl import load_workbook
@@ -116,7 +116,7 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
             headers, mapping = _normalise_rows(source_headers)
             records = [{mapping[k]: v for k, v in row.items()} for row in records]
             _validate_dataset(headers, records)
-            return headers, records, "xlsx"
+            return headers, records, "xlsx", mapping
         except ImportError as exc:
             raise ValueError("XLSX support is not installed. Install the pinned openpyxl dependency.") from exc
         except (OSError, ValueError, StopIteration, BadZipFile, KeyError) as exc:
@@ -147,7 +147,7 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
         headers, mapping = _normalise_rows(source_headers)
         records = [{mapping[k]: v for k, v in row.items()} for row in records]
         _validate_dataset(headers, records)
-        return headers, records, "tsv" if name.endswith(".tsv") else "csv"
+        return headers, records, "tsv" if name.endswith(".tsv") else "csv", mapping
     except (UnicodeDecodeError, csv.Error, StopIteration) as exc:
         raise ValueError("Malformed CSV/TSV. Check UTF-8 encoding, delimiter and quotes.") from exc
 
