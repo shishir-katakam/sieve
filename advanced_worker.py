@@ -1,5 +1,6 @@
 """Restricted worker for expanded CSV/TSV/XLSX/JSON data processing."""
 import base64
+import codecs
 import json
 import resource
 import sys
@@ -10,6 +11,9 @@ from defusedxml import ElementTree as _defused_etree
 from openpyxl import load_workbook as _load_workbook
 from openpyxl.reader.excel import ExcelReader as _ExcelReader
 from isolation import restrict
+
+# The codec registry imports utf_8_sig lazily; preload before denying file opens.
+codecs.lookup('utf-8-sig')
 
 resource.setrlimit(resource.RLIMIT_CPU, (8, 8))
 resource.setrlimit(resource.RLIMIT_AS, (384 * 1024**2,) * 2)
