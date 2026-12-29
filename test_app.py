@@ -733,3 +733,61 @@ class AdvancedWorkspace(unittest.TestCase):
         self.assertEqual(response.status_code, 429)
         with base.db(True) as conn:
             conn.execute("update advanced_inbox set processed=1,content=x'' where schedule_id=?", (sid,))
+
+
+    def test_xlsx_profile_and_clean_run_in_restricted_worker(self):
+        import base64
+        import io
+        from datetime import date
+        from openpyxl import Workbook
+
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Customers"
+        sheet.append(["E-Mail ID", "Mobile Number", "DOB", "Age"])
+        sheet.append(["xlsx-person@example.com", "+91 98765-43210", date(2026, 1, 12), 20])
+        other = book.create_sheet("Ignored")
+        other.append(["Secret", "Value"])
+        other.append(["must not be imported", 1])
+        stream = io.BytesIO()
+        book.save(stream)
+        encoded = base64.b64encode(stream.getvalue()).decode("ascii")
+
+        profile = self.member.post(
+            "/advanced/profile",
+            json={"filename": "contacts.xlsx", "content_b64": encoded},
+        )
+        self.assertEqual(profile.status_code, 200, profile.text)
+        details = profile.json()
+        self.assertEqual(details["format"], "xlsx")
+        self.assertEqual(details["rows"], 1)
+        self.assertEqual(details["schema_mapping"]["E-Mail ID"], "email")
+        self.assertEqual(details["schema_mapping"]["DOB"], "date")
+        self.assertEqual(details["schema"]["date"]["type"], "date")
+
+        planned = self.member.post(
+            "/advanced/plan",
+            json={
+                "filename": "contacts.xlsx",
+                "content_b64": encoded,
+                "goal": "",
+                "date_order": "DMY",
+                "missing": {},
+                "use_fuzzy": False,
+            },
+        )
+        self.assertEqual(planned.status_code, 200, planned.text)
+        self.assertEqual(planned.json()["quality"]["records_before"], 1)
+        self.assertEqual(planned.json()["role"], "member")
+        self.assertNotIn("must not be imported", json.dumps(planned.json()))
+
+        approved = self.admin.post(
+            "/advanced/approve", json={"ref": planned.json()["ref"]}
+        )
+        self.assertEqual(approved.status_code, 200, approved.text)
+        version_id = approved.json()["version"]["id"]
+        exported = self.member.get(f"/advanced/export/{version_id}/json")
+        self.assertEqual(exported.status_code, 200, exported.text)
+        document = json.loads(base64.b64decode(exported.json()["data_b64"]))
+        self.assertEqual(document["accepted"][0]["date"], "2026-01-12")
+        self.assertIn("***@", document["accepted"][0]["email"])
