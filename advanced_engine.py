@@ -292,7 +292,7 @@ def detect_pii(rows: list[dict[str, str]]) -> dict[str, int]:
             digits = re.sub(r"\D", "", v)
             if len(digits) == 12 and (aadhaar_field or not phone_field and not digits.startswith("91")):
                 counts["aadhaar"] += 1
-            if len(digits) == 10 or (phone_field and len(digits) in (12, 13)) or (len(digits) in (12, 13, 14) and (digits.startswith("91") or digits.startswith("0091"))):
+            if len(digits) == 10 or (phone_field and len(digits) in (11, 12, 13, 14)) or (len(digits) in (12, 13, 14) and (digits.startswith("91") or digits.startswith("0091"))):
                 counts["phone"] += 1
     return dict(counts)
 
