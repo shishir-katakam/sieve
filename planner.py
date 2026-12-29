@@ -165,7 +165,7 @@ def suggest(goal, profile, engine, *, trace=None):
     # blanks does not accidentally override a separate request to deduplicate.
     duplicate_clauses = [
         part.strip()
-        for part in re.split(r"[.;]|\\bbut\\b|\\bhowever\\b|\\bthen\\b", text)
+        for part in re.split(r"[.;]|\bbut\b|\bhowever\b|\bthen\b", text)
         if part.strip()
     ]
     keep_duplicates = any(
