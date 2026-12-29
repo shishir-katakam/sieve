@@ -474,15 +474,25 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
                         issues[r["_record"]].append("Fuzzy comparison limit reached; manual review")
                         invalid["fuzzy_review"] += 1
                         continue
-                    for prior in buckets.get(phone, [])[-25:]:
+                    prior_names = buckets.get(phone, [])
+                    candidates = prior_names[-25:]
+                    match_found = False
+                    for prior in candidates:
                         fuzzy_comparisons += 1
                         matcher = difflib.SequenceMatcher(None, name, prior[1], autojunk=False)
                         if matcher.quick_ratio() >= .88 and matcher.ratio() >= .88:
                             duplicates.add(r["_record"])
                             issues[r["_record"]].append(f"Fuzzy duplicate of row {prior[0]}")
+                            match_found = True
                             break
                         if fuzzy_comparisons >= fuzzy_comparison_limit:
                             break
+                    if not match_found and (
+                        len(prior_names) > len(candidates)
+                        or fuzzy_comparisons >= fuzzy_comparison_limit
+                    ):
+                        issues[r["_record"]].append("Fuzzy scan incomplete; manual review")
+                        invalid["fuzzy_review"] += 1
                     buckets.setdefault(phone, []).append((r["_record"], name))
     held_reasons = {}
     for row_id, reasons in issues.items():
