@@ -219,7 +219,10 @@ def advanced_plan(x: AdvancedPlan, account=Depends(user)):
         "duplicates_removed": payload["duplicates_removed"],
         "outliers": payload["outliers"][:50],
         "pii": payload["pii"],
-        "preview": {"accepted": payload["rows"][:12], "held": payload["held"][:12], "flagged": payload["flagged"][:20]},
+        "preview": {
+            "accepted": payload["rows"][:12], "held": payload["held"][:12],
+            "flagged": payload["flagged"][:30], "filled": payload["filled"][:50],
+        },
         "operations": operations,
         "expires_at": created + 3600,
     })
