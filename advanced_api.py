@@ -165,31 +165,33 @@ class ProfileRequest(Data):
 
 
 @app.post("/advanced/profile")
-def advanced_profile(x: ProfileRequest, account=Depends(user)):
     content = decode_upload(x.content_b64)
-    try:
-        headers, rows, source_format, schema_mapping = parse_upload(x.filename, content)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    from advanced_engine import detect_pii, infer_types
-    schema = mask_schema(infer_types(headers, rows))
+    profile = advanced_sandbox("profile", x.filename, content)
     return {
-        "filename": x.filename, "format": source_format, "headers": headers,
-        "schema_mapping": schema_mapping, "schema": schema, "pii": detect_pii(rows),
-        "rows": len(rows), "size_bytes": len(content),
+        "filename": x.filename,
+        "format": profile["source_format"],
+        "headers": profile["headers"],
+        "schema_mapping": profile["schema_mapping"],
+        "schema": mask_schema(profile["schema"]),
+        "pii": profile["pii"],
+        "rows": profile["row_count"],
+        "size_bytes": len(content),
     }
 
-
 @app.post("/advanced/plan")
-def advanced_plan(x: AdvancedPlan, account=Depends(user)):
     content = decode_upload(x.content_b64)
-    try:
-        headers, rows, source_format, schema_mapping = parse_upload(x.filename, content)
-        unknown = set(x.missing) - set(headers)
-        check(not unknown, "Missing-value strategy refers to an unknown column: " + ", ".join(sorted(unknown)))
-        operations, schema, rule = plan_operations(headers, rows, x.goal, x.date_order, x.missing, x.use_fuzzy)
-        cleaned = clean_rows(headers, rows, operations, mask_pii=True)
-        payload = public_result(headers, cleaned, operations)
+    worker_result = advanced_sandbox(
+        "clean", x.filename, content, goal=x.goal, date_order=x.date_order,
+        missing=x.missing or {}, use_fuzzy=x.use_fuzzy,
+    )
+    headers = worker_result["headers"]
+    source_format = worker_result["source_format"]
+    schema_mapping = worker_result["schema_mapping"]
+    schema = worker_result["schema"]
+    operations = worker_result["operations"]
+    rule = worker_result["rule"]
+    cleaned = worker_result["cleaned"]
+    payload = public_result(headers, cleaned, operations)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     source_hash = hashlib.sha256(content).hexdigest()
@@ -646,15 +648,20 @@ def run_due_schedules():
                 files = conn.execute("select * from advanced_inbox where schedule_id=? and processed=0 order by created", (schedule["id"],)).fetchall()
             for item in files:
                 try:
-                    headers, rows, source_format, schema_mapping = parse_upload(item["filename"], bytes(item["content"]))
                     missing = json.loads(schedule["missing"])
-                    unknown = set(missing) - set(headers)
-                    if unknown:
-                        raise ValueError("Scheduled policy columns are missing from this file: " + ", ".join(sorted(unknown)))
-                    operations, schema, rule = plan_operations(headers, rows, schedule["goal"], schedule["date_order"], missing, bool(schedule["use_fuzzy"]))
+                    worker_result = advanced_sandbox(
+                        "clean", item["filename"], bytes(item["content"]),
+                        goal=schedule["goal"], date_order=schedule["date_order"],
+                        missing=missing, use_fuzzy=bool(schedule["use_fuzzy"]),
+                    )
+                    headers = worker_result["headers"]
+                    source_format = worker_result["source_format"]
+                    schema_mapping = worker_result["schema_mapping"]
+                    operations = worker_result["operations"]
+                    rule = worker_result["rule"]
+                    cleaned = worker_result["cleaned"]
                     if schedule["goal"].strip() and rule is None:
                         raise ValueError("Scheduled natural-language instruction could not be compiled into a typed operation.")
-                    cleaned = clean_rows(headers, rows, operations, mask_pii=True)
                     payload = public_result(headers, cleaned, operations)
                     version_id = secrets.token_hex(16)
                     version_created = int(time.time())
