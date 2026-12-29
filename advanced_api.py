@@ -166,14 +166,14 @@ class ProfileRequest(Data):
 def advanced_profile(x: ProfileRequest, account=Depends(user)):
     content = decode_upload(x.content_b64)
     try:
-        headers, rows, source_format = parse_upload(x.filename, content)
+        headers, rows, source_format, schema_mapping = parse_upload(x.filename, content)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     from advanced_engine import detect_pii, infer_types
     schema = mask_schema(infer_types(headers, rows))
     return {
         "filename": x.filename, "format": source_format, "headers": headers,
-        "schema": schema, "pii": detect_pii(rows),
+        "schema_mapping": schema_mapping, "schema": schema, "pii": detect_pii(rows),
         "rows": len(rows), "size_bytes": len(content),
     }
 
@@ -198,7 +198,7 @@ def advanced_plan(x: AdvancedPlan, account=Depends(user)):
         conn.execute(
             "insert into advanced_plans(id,owner,created,expires,filename,source_hash,payload,status) values(?,?,?,?,?,?,?,'pending')",
             (plan_id, account["id"], created, created + 3600, x.filename, source_hash,
-             json.dumps({"format": source_format, "data": payload, "rule": rule, "goal": x.goal}, ensure_ascii=False, separators=(",", ":"))),
+             json.dumps({"format": source_format, "data": payload, "rule": rule, "goal": x.goal, "schema_mapping": schema_mapping}, ensure_ascii=False, separators=(",", ":"))),
         )
     return JSONResponse({
         "ref": plan_id,
@@ -208,6 +208,7 @@ def advanced_plan(x: AdvancedPlan, account=Depends(user)):
         "source_format": source_format,
         "source_hash": source_hash,
         "schema": mask_schema(schema),
+        "schema_mapping": schema_mapping,
         "typed_rule": rule,
         "instruction": {"text": x.goal, "status": "compiled" if rule else ("unsupported" if x.goal.strip() else "none"), "operation": rule},
         "quality": payload["quality"],
@@ -239,7 +240,7 @@ def advanced_pending(account=Depends(user)):
             "created": row["created"], "expires": row["expires"], "filename": row["filename"],
             "format": data["format"], "quality": data["data"]["quality"],
             "instruction": {"text": data.get("goal", ""), "status": "compiled" if data.get("rule") else ("unsupported" if data.get("goal", "").strip() else "none"), "operation": data.get("rule")},
-            "schema": data["data"]["schema"], "preview": {
+            "schema_mapping": data.get("schema_mapping", {}), "schema": data["data"]["schema"], "preview": {
                 "accepted": data["data"]["rows"][:10], "held": data["data"]["held"][:10]
             }, "operations": data["data"]["operations"],
         })
@@ -598,13 +599,13 @@ def run_due_schedules():
                 files = conn.execute("select * from advanced_inbox where schedule_id=? and processed=0 order by created", (schedule["id"],)).fetchall()
             for item in files:
                 try:
-                    headers, rows, source_format = parse_upload(item["filename"], bytes(item["content"]))
+                    headers, rows, source_format, schema_mapping = parse_upload(item["filename"], bytes(item["content"]))
                     missing = json.loads(schedule["missing"])
                     operations, schema, rule = plan_operations(headers, rows, schedule["goal"], schedule["date_order"], missing, bool(schedule["use_fuzzy"]))
                     cleaned = clean_rows(headers, rows, operations, mask_pii=True)
                     payload = public_result(headers, cleaned, operations)
                     version = create_version(schedule["owner"], item["filename"], source_format, payload,
-                                             {"operations": operations, "typed_rule": rule, "schedule_id": schedule["id"]},
+                                             {"operations": operations, "typed_rule": rule, "schema_mapping": schema_mapping, "schedule_id": schedule["id"]},
                                              schedule["owner"])
                     with db(True) as conn:
                         conn.execute("update advanced_inbox set processed=1,content=x'' where id=?", (item["id"],))
