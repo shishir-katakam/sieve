@@ -14,28 +14,32 @@ from advanced_engine import (
 
 class ImportTests(unittest.TestCase):
     def test_csv_tsv_and_json_schema_mapping(self):
-        headers, rows, fmt = parse_upload(
+        headers, rows, fmt, mapping = parse_upload(
             "contacts.csv",
             b"E-Mail ID,Mobile Number,DOB,City\nuser@example.com,+91 98765-43210,12/01/2026,Hyd",
         )
         self.assertEqual(fmt, "csv")
         self.assertEqual(headers, ["email", "phone", "date", "city"])
+        self.assertEqual(mapping["E-Mail ID"], "email")
+        self.assertEqual(mapping["Mobile Number"], "phone")
         self.assertEqual(rows[0]["email"], "user@example.com")
         self.assertEqual(rows[0]["phone"], "+91 98765-43210")
 
-        tsv_headers, tsv_rows, tsv_fmt = parse_upload(
+        tsv_headers, tsv_rows, tsv_fmt, tsv_mapping = parse_upload(
             "contacts.tsv", b"Name\tCity\nAsha\tHyd"
         )
         self.assertEqual(tsv_fmt, "tsv")
         self.assertEqual(tsv_headers, ["name", "city"])
+        self.assertEqual(tsv_mapping["Name"], "name")
         self.assertEqual(tsv_rows[0]["city"], "Hyd")
 
-        json_headers, json_rows, json_fmt = parse_upload(
+        json_headers, json_rows, json_fmt, json_mapping = parse_upload(
             "people.json",
             b'[{"E-Mail ID":"a@example.com","City":"Hyd"},{"E-Mail ID":"b@example.com","City":"Pune"}]',
         )
         self.assertEqual(json_fmt, "json")
         self.assertEqual(json_headers, ["email", "city"])
+        self.assertEqual(json_mapping["E-Mail ID"], "email")
         self.assertEqual(json_rows[1]["email"], "b@example.com")
 
     def test_xlsx_input(self):
@@ -47,9 +51,10 @@ class ImportTests(unittest.TestCase):
         sheet.append(["person@example.com", 19])
         stream = io.BytesIO()
         book.save(stream)
-        headers, rows, fmt = parse_upload("people.xlsx", stream.getvalue())
+        headers, rows, fmt, mapping = parse_upload("people.xlsx", stream.getvalue())
         self.assertEqual(fmt, "xlsx")
         self.assertEqual(headers, ["email", "age"])
+        self.assertEqual(mapping["E-Mail ID"], "email")
         self.assertEqual(rows[0]["age"], "19")
 
     def test_date_phone_and_numeric_normalization(self):
