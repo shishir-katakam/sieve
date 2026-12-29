@@ -615,7 +615,11 @@ def run_due_schedules():
                 try:
                     headers, rows, source_format, schema_mapping = parse_upload(item["filename"], bytes(item["content"]))
                     missing = json.loads(schedule["missing"])
+                    unknown = set(missing) - set(headers)
+                    check(not unknown, "Scheduled policy columns are missing from this file: " + ", ".join(sorted(unknown)))
                     operations, schema, rule = plan_operations(headers, rows, schedule["goal"], schedule["date_order"], missing, bool(schedule["use_fuzzy"]))
+                    check(not schedule["goal"].strip() or rule is not None,
+                          "Scheduled natural-language instruction could not be compiled into a typed operation.")
                     cleaned = clean_rows(headers, rows, operations, mask_pii=True)
                     payload = public_result(headers, cleaned, operations)
                     version = create_version(item["uploaded_by"], item["filename"], source_format, payload,
