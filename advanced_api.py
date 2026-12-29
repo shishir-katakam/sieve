@@ -604,7 +604,7 @@ def run_due_schedules():
                     operations, schema, rule = plan_operations(headers, rows, schedule["goal"], schedule["date_order"], missing, bool(schedule["use_fuzzy"]))
                     cleaned = clean_rows(headers, rows, operations, mask_pii=True)
                     payload = public_result(headers, cleaned, operations)
-                    version = create_version(schedule["owner"], item["filename"], source_format, payload,
+                    version = create_version(item["uploaded_by"], item["filename"], source_format, payload,
                                              {"operations": operations, "typed_rule": rule, "schema_mapping": schema_mapping, "schedule_id": schedule["id"]},
                                              schedule["owner"])
                     with db(True) as conn:
