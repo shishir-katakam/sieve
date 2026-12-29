@@ -181,6 +181,8 @@ def infer_types(headers: list[str], rows: list[dict[str, str]]) -> dict[str, dic
             kind = "phone"
         elif any(x in key for x in ("date", "dob", "birth")):
             kind = "date"
+        elif any(token in key for token in ("age", "salary", "income", "mark", "score", "amount", "price", "count", "quantity", "percentage", "percent")):
+            kind = "numeric"
         elif sample and sum(_numeric(v) is not None for v in sample) / len(sample) >= .8:
             kind = "numeric"
         else:
@@ -398,6 +400,8 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
                                 r[h] = str(int(value)) if value.is_integer() else str(value)
         elif kind == "detect_outliers":
             for h in headers:
+                if source_schema.get(h, {}).get("type") != "numeric":
+                    continue
                 values = [(r["_record"], _numeric(_text(r.get(h, "")))) for r in rows]
                 numeric = [v for _, v in values if v is not None]
                 if len(numeric) < 4:
