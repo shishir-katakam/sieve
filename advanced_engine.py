@@ -212,7 +212,8 @@ def _numeric(value: str):
             number = -number
         if not number.is_finite():
             return None
-        return float(number) / (100 if percent else 1)
+        result = float(number) / (100 if percent else 1)
+        return result if math.isfinite(result) else None
     except (InvalidOperation, ValueError):
         return None
 
