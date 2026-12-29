@@ -683,3 +683,48 @@ class AdvancedWorkspace(unittest.TestCase):
         status = self.member.get("/advanced/inbox").json()["files"][0]
         self.assertTrue(status["processed"])
         self.assertIn("Scheduled policy columns are missing", status["error"])
+
+
+    def test_weekly_inbox_enforces_per_member_queue_limit(self):
+        import base64
+        schedule = self.admin.post(
+            "/advanced/schedules",
+            json={"name": "Queue cap", "goal": "", "date_order": "DMY", "missing": {}, "use_fuzzy": False},
+        )
+        self.assertEqual(schedule.status_code, 200, schedule.text)
+        sid = schedule.json()["id"]
+        member_id = self.member.get("/session").json()["account"]["id"]
+        with base.db(True) as conn:
+            for index in range(20):
+                conn.execute(
+                    "insert into advanced_inbox(id,schedule_id,uploaded_by,filename,content,created,processed) values(?,?,?,?,?,?,0)",
+                    (secrets.token_hex(16), sid, member_id, f"pending-{index}.csv", b"x", int(time.time())),
+                )
+        response = self.member.post(
+            "/advanced/inbox",
+            json={"schedule_id": sid, "filename": "extra.csv",
+                  "content_b64": base64.b64encode(b"name\nA").decode("ascii")},
+        )
+        self.assertEqual(response.status_code, 429)
+
+    def test_weekly_inbox_enforces_workspace_queue_limit(self):
+        import base64
+        schedule = self.admin.post(
+            "/advanced/schedules",
+            json={"name": "Workspace queue cap", "goal": "", "date_order": "DMY", "missing": {}, "use_fuzzy": False},
+        )
+        self.assertEqual(schedule.status_code, 200, schedule.text)
+        sid = schedule.json()["id"]
+        admin_id = self.admin.get("/session").json()["account"]["id"]
+        with base.db(True) as conn:
+            for index in range(100):
+                conn.execute(
+                    "insert into advanced_inbox(id,schedule_id,uploaded_by,filename,content,created,processed) values(?,?,?,?,?,?,0)",
+                    (secrets.token_hex(16), sid, admin_id, f"workspace-{index}.csv", b"x", int(time.time())),
+                )
+        response = self.member.post(
+            "/advanced/inbox",
+            json={"schedule_id": sid, "filename": "extra.csv",
+                  "content_b64": base64.b64encode(b"name\nA").decode("ascii")},
+        )
+        self.assertEqual(response.status_code, 429)
