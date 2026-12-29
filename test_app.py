@@ -603,6 +603,7 @@ class AdvancedWorkspace(unittest.TestCase):
         sql_export = self.member.get(f"/advanced/export/{version_id}/sql").json()
         sql_bytes = base64.b64decode(sql_export["data_b64"])
         self.assertIn(b"INSERT INTO", sql_bytes)
+        self.assertIn(b"', 21, 50000, 80,", sql_bytes)
         self.assertNotIn(b"rahul@example.com", sql_bytes)
 
         pdf_export = self.member.get(f"/advanced/export/{version_id}/pdf").json()
