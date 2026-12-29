@@ -20,6 +20,7 @@ from typing import Any
 MAX_ROWS = 10000
 MAX_COLUMNS = 100
 MAX_CELL = 8192
+MAX_CELLS = 250_000
 
 ALIASES = {
     "email": {"email", "e mail", "e mail id", "email id", "e-mail", "e-mail id", "mail"},
@@ -85,6 +86,7 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
         source_headers = list(dict.fromkeys(str(k) for row in value for k in row.keys()))
         headers, mapping = _normalise_rows(source_headers)
         records = [{mapping[str(k)]: _text(v) for k, v in row.items()} for row in value]
+        _validate_dataset(headers, records)
         return headers, records, "json"
     if name.endswith(".xlsx"):
         try:
@@ -113,10 +115,11 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
                 raise ValueError("The workbook needs a header row and at least one record.")
             headers, mapping = _normalise_rows(source_headers)
             records = [{mapping[k]: v for k, v in row.items()} for row in records]
+            _validate_dataset(headers, records)
             return headers, records, "xlsx"
         except ImportError as exc:
             raise ValueError("XLSX support is not installed. Install the pinned openpyxl dependency.") from exc
-        except (OSError, ValueError, StopIteration) as exc:
+        except (OSError, ValueError, StopIteration, BadZipFile, KeyError) as exc:
             if isinstance(exc, ValueError):
                 raise
             raise ValueError("Unable to read this XLSX workbook.") from exc
@@ -132,6 +135,8 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
         for row in reader:
             if not row:
                 continue
+            if len(row) > len(source_headers):
+                raise ValueError("A CSV record contains more cells than its header.")
             if len(records) >= MAX_ROWS:
                 raise ValueError("Limit files to 10,000 records.")
             if any(len(x) > MAX_CELL for x in row):
@@ -141,9 +146,17 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
             raise ValueError("Include at least one data record.")
         headers, mapping = _normalise_rows(source_headers)
         records = [{mapping[k]: v for k, v in row.items()} for row in records]
+        _validate_dataset(headers, records)
         return headers, records, "csv"
     except (UnicodeDecodeError, csv.Error, StopIteration) as exc:
         raise ValueError("Malformed CSV/TSV. Check UTF-8 encoding, delimiter and quotes.") from exc
+
+
+def _validate_dataset(headers: list[str], rows: list[dict[str, str]]) -> None:
+    if len(headers) * len(rows) > MAX_CELLS:
+        raise ValueError("Limit datasets to 250,000 cells.")
+    if any(len(value) > MAX_CELL for row in rows for value in row.values()):
+        raise ValueError("A cell exceeds 8,192 characters.")
 
 
 def _normalise_rows(headers: list[str]) -> tuple[list[str], dict[str, str]]:
@@ -241,7 +254,7 @@ def _mask(value: str) -> str:
         return (local[:2] + "***@" + domain[:1] + "***")
     digits = re.sub(r"\D", "", value)
     if len(digits) == 12 and digits.isdigit():
-        return "XXXX XXXX " + digits[-4:]
+        return ("XXXXXXXX" if digits.startswith("91") else "XXXX XXXX ") + digits[-4:]
     if PAN_RE.fullmatch(value.upper()):
         return value[:2] + "*****" + value[-3:]
     if len(digits) in (10, 12, 13) and (value.strip().startswith("+") or len(digits) == 10):
@@ -258,9 +271,10 @@ def detect_pii(rows: list[dict[str, str]]) -> dict[str, int]:
                 counts["email"] += 1
             if PAN_RE.fullmatch(v.upper()):
                 counts["pan"] += 1
-            if len(re.sub(r"\D", "", v)) == 12:
+            digits = re.sub(r"\D", "", v)
+            if len(digits) == 12 and not digits.startswith("91"):
                 counts["aadhaar"] += 1
-            if len(re.sub(r"\D", "", v)) in (10, 12, 13) and any(c.isdigit() for c in v):
+            if len(digits) == 10 or (len(digits) in (12, 13) and (digits.startswith("91") or digits.startswith("0091"))):
                 counts["phone"] += 1
     return dict(counts)
 
