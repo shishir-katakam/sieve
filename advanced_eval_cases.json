@@ -1,0 +1,966 @@
+{
+  "description": "Curated, labelled instruction-to-policy evaluation set. Synthetic natural-language paraphrases; not production telemetry.",
+  "count": 120,
+  "cases": [
+    {
+      "id": "strict_full-01",
+      "instruction": "Clean this dataset and remove duplicate rows and incomplete records.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-02",
+      "instruction": "Require every field to be populated and discard exact duplicate rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-03",
+      "instruction": "Reject records with missing columns and merge identical records.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-04",
+      "instruction": "Remove blank rows and duplicates before importing this spreadsheet.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-05",
+      "instruction": "Drop incomplete entries and remove duplicate records.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-06",
+      "instruction": "Prepare the table for import: require complete rows and deduplicate.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-07",
+      "instruction": "Delete records with empty fields and repeated rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-08",
+      "instruction": "Only keep complete records and remove identical duplicates.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-09",
+      "instruction": "Validate that all fields are present, then remove repeated records.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-10",
+      "instruction": "Exclude incomplete contacts and collapse exact duplicate rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-11",
+      "instruction": "Make the dataset strict: no missing fields and no duplicate rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-12",
+      "instruction": "Remove rows with blanks as well as repeated entries.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-13",
+      "instruction": "Keep only fully populated records and deduplicate the table.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-14",
+      "instruction": "Reject any record with an empty cell and remove duplicate rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-15",
+      "instruction": "Clean for database import by holding incomplete and duplicate rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-16",
+      "instruction": "Require non-empty values in every column and discard repeats.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-17",
+      "instruction": "Drop rows that are incomplete, and also remove exact duplicates.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-18",
+      "instruction": "Remove duplicates and reject records with missing values.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-19",
+      "instruction": "Ensure every row is complete and unique before export.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_full-20",
+      "instruction": "Strip whitespace, reject empty fields, and remove duplicate records.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict_none-01",
+      "instruction": "Reject incomplete rows but keep every duplicate record.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-02",
+      "instruction": "Require all fields, but do not remove duplicates.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-03",
+      "instruction": "Drop records with missing values and preserve duplicate rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-04",
+      "instruction": "Remove blank entries while retaining repeated records.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-05",
+      "instruction": "Every cell is required; never deduplicate this file.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-06",
+      "instruction": "Hold incomplete rows but keep duplicate entries.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-07",
+      "instruction": "Reject rows with empty columns, but keep all rows that remain.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-08",
+      "instruction": "Require complete records and do not merge repeated rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-09",
+      "instruction": "Delete entries with blanks, never discard duplicates.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-10",
+      "instruction": "Remove incomplete contacts without deduplication.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-11",
+      "instruction": "Keep duplicates even though all fields must be filled.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-12",
+      "instruction": "Reject records missing any field; preserve every duplicate.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-13",
+      "instruction": "Require a value in each column but retain repeated rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-14",
+      "instruction": "Discard blank records only and keep duplicates untouched.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-15",
+      "instruction": "Validate completeness and retain duplicate entries.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-16",
+      "instruction": "Do not merge identical records, but remove incomplete rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-17",
+      "instruction": "Keep every repeated record and reject missing data.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-18",
+      "instruction": "Hold rows with blank fields but do not remove duplicate records.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-19",
+      "instruction": "Drop incomplete data but preserve all duplicate rows.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict_none-20",
+      "instruction": "Require complete data while keeping each original record.",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_full-01",
+      "instruction": "Keep missing values but remove identical duplicate rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-02",
+      "instruction": "Allow blank cells and discard exact duplicates.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-03",
+      "instruction": "Preserve incomplete fields while deduplicating complete records.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-04",
+      "instruction": "Do not reject empty cells; remove repeated rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-05",
+      "instruction": "Missing values are allowed, but merge exact duplicates.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-06",
+      "instruction": "Retain rows with blanks and remove duplicate records.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-07",
+      "instruction": "Keep incomplete data but collapse identical rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-08",
+      "instruction": "Leave empty columns alone and remove duplicate entries.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-09",
+      "instruction": "Preserve null values while deduplicating the dataset.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-10",
+      "instruction": "Allow missing fields; delete repeated records.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-11",
+      "instruction": "Do not drop blank rows, but remove exact duplicate records.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-12",
+      "instruction": "Keep every incomplete row and eliminate repeated rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-13",
+      "instruction": "Accept empty values while cleaning duplicate entries.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-14",
+      "instruction": "Retain empty cells and discard identical records.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-15",
+      "instruction": "Preserve blanks and merge repeated rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-16",
+      "instruction": "Missing cells are optional; remove duplicates anyway.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-17",
+      "instruction": "Do not fill or reject blanks; deduplicate the table.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-18",
+      "instruction": "Keep rows with empty fields and remove repeated records.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-19",
+      "instruction": "Allow null fields but keep only one copy of duplicate rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_full-20",
+      "instruction": "Leave missing data untouched and remove duplicate rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve_none-01",
+      "instruction": "Keep blanks and retain duplicate rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-02",
+      "instruction": "Preserve all incomplete records and never deduplicate.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-03",
+      "instruction": "Allow empty cells and keep every repeated record.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-04",
+      "instruction": "Do not remove blank values or duplicate entries.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-05",
+      "instruction": "Keep missing fields and keep all original rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-06",
+      "instruction": "Leave null values in place and preserve duplicates.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-07",
+      "instruction": "Retain incomplete rows without removing any duplicate.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-08",
+      "instruction": "Some fields are optional; keep all records exactly as they are.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-09",
+      "instruction": "Preserve blanks and do not merge repeated rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-10",
+      "instruction": "Allow missing data and keep every duplicate.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-11",
+      "instruction": "Never reject empty cells or remove repeated records.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-12",
+      "instruction": "Keep all rows, including incomplete and duplicated ones.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-13",
+      "instruction": "Do not deduplicate; blanks are acceptable.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-14",
+      "instruction": "Retain empty fields and all duplicate records.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-15",
+      "instruction": "Keep every record even when values are missing or repeated.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-16",
+      "instruction": "Preserve nulls and retain all rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-17",
+      "instruction": "Leave missing values as-is and don't merge duplicates.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-18",
+      "instruction": "Do not discard any blank or duplicate rows.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-19",
+      "instruction": "Allow incomplete values and preserve each repeated entry.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve_none-20",
+      "instruction": "Keep missing cells and do not remove duplicates.",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts_email-01",
+      "instruction": "Normalize email addresses and deduplicate by email.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-02",
+      "instruction": "Lowercase emails and keep one contact per email address.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-03",
+      "instruction": "Validate email syntax and remove duplicate emails.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-04",
+      "instruction": "Clean this mailing list using email as the unique key.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-05",
+      "instruction": "Check email addresses and keep one record for each email.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-06",
+      "instruction": "Normalize contacts and deduplicate by their email.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-07",
+      "instruction": "Prepare newsletter contacts: lowercase and validate email, one per address.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-08",
+      "instruction": "Use email address to identify duplicate contacts.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-09",
+      "instruction": "Validate and normalize email fields, then deduplicate by email.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-10",
+      "instruction": "Make email addresses lowercase and retain unique email contacts.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-11",
+      "instruction": "Clean the email list and merge contacts with the same email.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-12",
+      "instruction": "Check contact email formatting and keep one row per email.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-13",
+      "instruction": "Normalize the e-mail column and remove repeated addresses.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-14",
+      "instruction": "Deduplicate contacts on their email field after validation.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-15",
+      "instruction": "Ensure valid emails and one record per email address.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-16",
+      "instruction": "Lowercase the email column and use it as the duplicate key.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-17",
+      "instruction": "Validate contacts for outreach and match duplicates by email.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-18",
+      "instruction": "Remove duplicate newsletter subscribers using email address.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-19",
+      "instruction": "Check email syntax, normalize case, and deduplicate on email.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts_email-20",
+      "instruction": "Create a clean contact list with unique email addresses.",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal_none-01",
+      "instruction": "Only trim whitespace and keep every row.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-02",
+      "instruction": "Just tidy spaces; preserve blank cells and duplicates.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-03",
+      "instruction": "Do not change values, only remove surrounding whitespace.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-04",
+      "instruction": "Only strip leading and trailing spaces; keep all records.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-05",
+      "instruction": "Minimal cleanup: trim text and do not merge rows.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-06",
+      "instruction": "Fix spacing only and retain every record.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-07",
+      "instruction": "Trim extra spaces but never remove duplicate entries.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-08",
+      "instruction": "Only clean whitespace. Do not drop incomplete rows or duplicates.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-09",
+      "instruction": "Leave all data as-is except surrounding spaces.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-10",
+      "instruction": "Perform a trim-only operation and preserve each row.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-11",
+      "instruction": "Only remove extra spaces from fields; keep blank values.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-12",
+      "instruction": "Just strip whitespace without deduplication.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-13",
+      "instruction": "Whitespace cleanup only; retain duplicate rows.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-14",
+      "instruction": "Do not validate or filter rows, only trim spaces.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-15",
+      "instruction": "Minimal tidy-up: trim fields and keep all records.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-16",
+      "instruction": "Only fix spacing issues and keep every original row.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-17",
+      "instruction": "Trim spaces alone; do not remove blanks or duplicates.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-18",
+      "instruction": "Keep the dataset intact and only strip whitespace.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-19",
+      "instruction": "Perform no other cleanup apart from trimming whitespace.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal_none-20",
+      "instruction": "Preserve all rows and only normalize surrounding spaces.",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    }
+  ]
+}
