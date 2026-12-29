@@ -173,7 +173,7 @@ def advanced_profile(x: ProfileRequest, account=Depends(user)):
     schema = mask_schema(infer_types(headers, rows))
     return {
         "filename": x.filename, "format": source_format, "headers": headers,
-        "schema": mask_schema(schema), "pii": detect_pii(rows),
+        "schema": schema, "pii": detect_pii(rows),
         "rows": len(rows), "size_bytes": len(content),
     }
 
