@@ -91,7 +91,7 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
     if name.endswith(".xlsx"):
         try:
             from openpyxl import load_workbook
-            from zipfile import ZipFile, BadZipFile
+            from zipfile import ZipFile
             if not content.startswith(b"PK"):
                 raise ValueError("The XLSX file is not a valid ZIP workbook.")
             with ZipFile(io.BytesIO(content)) as archive:
