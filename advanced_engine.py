@@ -303,8 +303,7 @@ def plan_operations(headers: list[str], rows: list[dict[str, str]], goal: str, d
         {"type": "normalize_numeric"},
         {"type": "detect_outliers", "method": "iqr"},
     ]
-    if use_fuzzy:
-        operations.append({"type": "fuzzy_duplicates", "name_column": _first(headers, ("name", "full_name")), "phone_column": _first(headers, ("phone", "mobile"))})
+    operations.append({"type": "fuzzy_duplicates", "fuzzy": use_fuzzy, "name_column": _first(headers, ("name", "full_name")), "phone_column": _first(headers, ("phone", "mobile"))})
     for column, strategy in missing.items():
         if strategy in ("mean", "median", "mode", "Unknown"):
             operations.append({"type": "fill_missing", "column": column, "strategy": strategy})
@@ -440,7 +439,7 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
                     issues[r["_record"]].append(f"Exact duplicate of row {exact_seen[exact_key]}")
                     continue
                 exact_seen[exact_key] = r["_record"]
-                if name_col and phone_col:
+                if op.get("fuzzy", True) and name_col and phone_col:
                     phone, name = _phone(_text(r.get(phone_col, "")))[0], _text(r.get(name_col, "")).casefold()
                     if not phone or not name:
                         continue
