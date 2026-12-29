@@ -597,6 +597,16 @@ def advanced_inbox(x: InboxInput, account=Depends(user)):
     check(x.filename.casefold().endswith((".csv", ".tsv", ".json", ".xlsx")), "Unsupported file type.")
     file_id = secrets.token_hex(16)
     with db(True) as conn:
+        member_pending = conn.execute(
+            "select count(*) from advanced_inbox where uploaded_by=? and processed=0",
+            (account["id"],),
+        ).fetchone()[0]
+        pending_count, pending_bytes = conn.execute(
+            "select count(*),coalesce(sum(length(content)),0) from advanced_inbox where processed=0"
+        ).fetchone()
+        check(member_pending < 20, "You already have 20 pending scheduled uploads. Wait for processing.", 429)
+        check(pending_count < 100 and pending_bytes + len(content) <= 50_000_000,
+              "The workspace scheduled-upload queue is full. Try again after files are processed.", 429)
         conn.execute(
             "insert into advanced_inbox(id,schedule_id,uploaded_by,filename,content,created) values(?,?,?,?,?,?)",
             (file_id, x.schedule_id, account["id"], x.filename, sqlite3.Binary(content), int(time.time())),
