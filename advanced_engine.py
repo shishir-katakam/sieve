@@ -347,6 +347,8 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
     invalid = Counter()
     duplicates = set()
     outliers = []
+    fuzzy_comparisons = 0
+    fuzzy_comparison_limit = 25000
     original_nonempty = sum(bool(str(v).strip()) for r in rows for k, v in r.items() if k != "_record")
     cells = len(rows) * len(headers)
     for op in operations:
@@ -464,10 +466,22 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
                     phone, name = _phone(_text(r.get(phone_col, "")))[0], _text(r.get(name_col, "")).casefold()
                     if not phone or not name:
                         continue
-                    for prior in buckets.get(phone, []):
-                        if difflib.SequenceMatcher(None, name, prior[1]).ratio() >= .88:
+                    if len(name) > 128:
+                        issues[r["_record"]].append("Fuzzy name too long for automatic matching; manual review")
+                        invalid["fuzzy_review"] += 1
+                        continue
+                    if fuzzy_comparisons >= fuzzy_comparison_limit:
+                        issues[r["_record"]].append("Fuzzy comparison limit reached; manual review")
+                        invalid["fuzzy_review"] += 1
+                        continue
+                    for prior in buckets.get(phone, [])[-25:]:
+                        fuzzy_comparisons += 1
+                        matcher = difflib.SequenceMatcher(None, name, prior[1], autojunk=False)
+                        if matcher.quick_ratio() >= .88 and matcher.ratio() >= .88:
                             duplicates.add(r["_record"])
                             issues[r["_record"]].append(f"Fuzzy duplicate of row {prior[0]}")
+                            break
+                        if fuzzy_comparisons >= fuzzy_comparison_limit:
                             break
                     buckets.setdefault(phone, []).append((r["_record"], name))
     held_reasons = {}
