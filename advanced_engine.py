@@ -82,8 +82,10 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
             raise ValueError("JSON must contain a non-empty array of objects (or an object with a data array).")
         if len(value) > MAX_ROWS:
             raise ValueError("Limit files to 10,000 records.")
-        headers = list(dict.fromkeys(str(k) for row in value for k in row.keys()))
-        return _normalise_rows(headers, value), [dict((str(k), _text(v)) for k, v in row.items()) for row in value], "json"
+        source_headers = list(dict.fromkeys(str(k) for row in value for k in row.keys()))
+        headers, mapping = _normalise_rows(source_headers)
+        records = [{mapping[str(k)]: _text(v) for k, v in row.items()} for row in value]
+        return headers, records, "json"
     if name.endswith(".xlsx"):
         try:
             from openpyxl import load_workbook
@@ -109,7 +111,9 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
             workbook.close()
             if not source_headers or not records:
                 raise ValueError("The workbook needs a header row and at least one record.")
-            return _normalise_rows(source_headers, records), records, "xlsx"
+            headers, mapping = _normalise_rows(source_headers)
+            records = [{mapping[k]: v for k, v in row.items()} for row in records]
+            return headers, records, "xlsx"
         except ImportError as exc:
             raise ValueError("XLSX support is not installed. Install the pinned openpyxl dependency.") from exc
         except (OSError, ValueError, StopIteration) as exc:
@@ -135,17 +139,21 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
             records.append({source_headers[i]: _text(row[i]) for i in range(min(len(source_headers), len(row)))})
         if not records:
             raise ValueError("Include at least one data record.")
-        return _normalise_rows(source_headers, records), records, "csv"
+        headers, mapping = _normalise_rows(source_headers)
+        records = [{mapping[k]: v for k, v in row.items()} for row in records]
+        return headers, records, "csv"
     except (UnicodeDecodeError, csv.Error, StopIteration) as exc:
         raise ValueError("Malformed CSV/TSV. Check UTF-8 encoding, delimiter and quotes.") from exc
 
 
-def _normalise_rows(headers: list[str], rows: list[dict]) -> list[str]:
+def _normalise_rows(headers: list[str]) -> tuple[list[str], dict[str, str]]:
     if not 1 <= len(headers) <= MAX_COLUMNS:
         raise ValueError("Use 1–100 columns.")
     if any(not h or len(h) > 100 for h in headers):
         raise ValueError("Headers must be non-empty and no longer than 100 characters.")
-    return canonical_headers(headers)[0]
+    if len(set(headers)) != len(headers):
+        raise ValueError("Column headers must be unique before schema mapping.")
+    return canonical_headers(headers)
 
 
 def infer_types(headers: list[str], rows: list[dict[str, str]]) -> dict[str, dict[str, Any]]:
@@ -316,6 +324,7 @@ def _first(headers, choices):
 def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations: list[dict], mask_pii: bool = True):
     rows = [dict(r, _record=i + 2) for i, r in enumerate(input_rows)]
     before = [dict(r) for r in rows]
+    source_schema = infer_types(headers, rows)
     issues = {r["_record"]: [] for r in rows}
     invalid = Counter()
     duplicates = set()
@@ -340,7 +349,7 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
         elif kind == "normalize_dates":
             for r in rows:
                 for h in headers:
-                    if infer_types(headers, [r]).get(h, {}).get("type") == "date" or h == "date":
+                    if source_schema.get(h, {}).get("type") == "date" or h == "date":
                         raw = _text(r.get(h, ""))
                         if raw:
                             normalized = _parse_date(raw, op.get("order", "DMY"))
@@ -365,7 +374,7 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
         elif kind == "normalize_numeric":
             for r in rows:
                 for h in headers:
-                    if infer_types(headers, [r]).get(h, {}).get("type") == "numeric":
+                    if source_schema.get(h, {}).get("type") == "numeric":
                         raw = _text(r.get(h, ""))
                         if raw:
                             value = _numeric(raw)
@@ -422,9 +431,16 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
             rows = kept
         elif kind == "fuzzy_duplicates":
             name_col, phone_col = op.get("name_column"), op.get("phone_column")
-            if name_col and phone_col:
-                buckets = {}
-                for r in rows:
+            exact_seen = {}
+            buckets = {}
+            for r in rows:
+                exact_key = tuple(_text(r.get(h, "")) for h in headers)
+                if exact_key in exact_seen:
+                    duplicates.add(r["_record"])
+                    issues[r["_record"]].append(f"Exact duplicate of row {exact_seen[exact_key]}")
+                    continue
+                exact_seen[exact_key] = r["_record"]
+                if name_col and phone_col:
                     phone, name = _phone(_text(r.get(phone_col, "")))[0], _text(r.get(name_col, "")).casefold()
                     if not phone or not name:
                         continue
@@ -436,12 +452,16 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
                     buckets.setdefault(phone, []).append((r["_record"], name))
     held_reasons = {}
     for row_id, reasons in issues.items():
-        if any(x.startswith("Invalid date:") or x.startswith("Filtered by instruction:") or x.startswith("Fuzzy duplicate") for x in reasons):
+        if any(x.startswith("Invalid date:") or x.startswith("Filtered by instruction:") or x.startswith("Fuzzy duplicate") or x.startswith("Exact duplicate") for x in reasons):
             held_reasons[row_id] = "; ".join(reasons)
     kept = [r for r in rows if r["_record"] not in held_reasons]
     # Invalid phone and outlier values remain visible as flagged warnings; dates/filter/fuzzy dupes are held.
-    filled_count = sum(sum(1 for h in headers if not _text(b.get(h, "")) and _text(r.get(h, ""))) for b, r in zip(before, [next((x for x in rows if x["_record"] == b["_record"]), b) for b in before]))
-    original_duplicates = len(input_rows) - len({tuple(_text(r.get(h, "")) for h in headers) for r in input_rows})
+    current_by_id = {r["_record"]: r for r in rows}
+    filled_count = sum(
+        1 for original in before
+        for h in headers
+        if not _text(original.get(h, "")) and _text(current_by_id.get(original["_record"], {}).get(h, ""))
+    )
     after_nonempty = sum(bool(_text(r.get(h, ""))) for r in kept for h in headers)
     completeness_before = round(100 * original_nonempty / max(1, cells), 2)
     completeness_after = round(100 * after_nonempty / max(1, len(kept) * len(headers)), 2)
@@ -455,12 +475,12 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
         "held": [{"record": i, "reason": reason, "values": [before[i-2].get(h, "") for h in headers]} for i, reason in sorted(held_reasons.items())],
         "flagged": [{"record": i, "issues": reasons} for i, reasons in sorted(issues.items()) if reasons and i not in held_reasons],
         "schema": infer_types(headers, [{h: _text(r.get(h, "")) for h in headers} for r in kept]),
-        "duplicates_removed": len(duplicates) + original_duplicates,
+        "duplicates_removed": len(duplicates),
         "invalid_counts": dict(invalid),
         "outliers": outliers,
         "missing_filled": filled_count,
         "pii": pii_counts,
-        "quality": {"completeness_before": completeness_before, "completeness_after": completeness_after, "records_before": len(input_rows), "records_after": len(kept), "duplicates_removed": len(duplicates) + original_duplicates, "invalid_counts": dict(invalid), "missing_filled": filled_count},
+        "quality": {"completeness_before": completeness_before, "completeness_after": completeness_after, "records_before": len(input_rows), "records_after": len(kept), "duplicates_removed": len(duplicates), "invalid_counts": dict(invalid), "missing_filled": filled_count},
         "export_rows": export_rows,
         "raw_export_rows": raw_exports,
     }
