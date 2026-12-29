@@ -111,12 +111,15 @@ class ImportTests(unittest.TestCase):
         ]
         mean_result = clean_rows(headers, rows, [{"type": "fill_missing", "column": "age", "strategy": "mean"}])
         self.assertEqual(mean_result["rows"][2]["age"], "30.0")
+        self.assertEqual(mean_result["filled"], [{"record": 4, "column": "age", "strategy": "mean", "value": "30.0"}])
         median_result = clean_rows(headers, rows, [{"type": "fill_missing", "column": "age", "strategy": "median"}])
         self.assertEqual(median_result["rows"][2]["age"], "30.0")
         mode_result = clean_rows(headers, rows, [{"type": "fill_missing", "column": "city", "strategy": "mode"}])
         self.assertEqual(mode_result["rows"][2]["city"], "Hyderabad")
+        self.assertEqual(mode_result["filled"][0]["strategy"], "mode")
         unknown_result = clean_rows(headers, rows, [{"type": "fill_missing", "column": "city", "strategy": "Unknown"}])
         self.assertEqual(unknown_result["rows"][2]["city"], "Unknown")
+        self.assertEqual(unknown_result["filled"][0]["value"], "Unknown")
 
     def test_instruction_is_compiled_to_typed_filter(self):
         headers = ["age", "name"]
