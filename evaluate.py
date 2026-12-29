@@ -30,12 +30,34 @@ def evaluate(cases, engine, limit=None):
                 "correct": False,
             })
     n = len(selected)
+    groups = {}
+    for case, result in zip(selected, results):
+        label = case["expected"]["strategy"] + "/" + case["expected"]["dedup"]
+        bucket = groups.setdefault(label, {"cases": 0, "correct": 0})
+        bucket["cases"] += 1
+        bucket["correct"] += int(result["correct"])
     return {
         "engine": engine,
         "cases": n,
         "correct": correct,
         "failed": failed,
         "accuracy": round(correct / n, 4) if n else None,
+        "by_policy": {
+            label: {
+                **bucket,
+                "accuracy": round(bucket["correct"] / bucket["cases"], 4),
+            }
+            for label, bucket in groups.items()
+        },
+        "incorrect": [
+            {
+                "id": case["id"], "instruction": case["instruction"],
+                "expected": case["expected"], "actual": result.get("actual"),
+                "error": result.get("error"),
+            }
+            for case, result in zip(selected, results)
+            if not result["correct"]
+        ],
         "results": results,
     }
 
