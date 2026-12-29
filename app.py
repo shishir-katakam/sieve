@@ -207,3 +207,6 @@ def api(x: Input, a=Depends(user)):
         )
         runs = history(c, uid)
     return JSONResponse(dict(**report, audit=audit, runs=runs))
+
+
+import advanced_api  # Register the expanded workspace API after the core routes.
