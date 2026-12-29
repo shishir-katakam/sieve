@@ -454,6 +454,10 @@ function artwork() {
   new ResizeObserver(() => draw(performance.now() + 60)).observe(cv);
 }
 async function init() {
+  if (account?.role === "member") {
+    document.querySelector(".layout").hidden = true;
+    return;
+  }
   artwork();
   const state = await api("list");
   runs = state.runs;
