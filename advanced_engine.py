@@ -253,7 +253,7 @@ def _phone(value: str):
 def _mask(value: str) -> str:
     if not value:
         return value
-    if value.count("@") == 1 and re.fullmatch(r"[^@\\s]+@[^@\\s]+", value):
+    if value.count("@") == 1 and re.fullmatch(r"[^@\s]+@[^@\s]+", value):
         local, domain = value.split("@", 1)
         domain_label = domain.split(".", 1)[0]
         return local[:2] + "***@" + domain_label[:1] + "***"
@@ -278,7 +278,7 @@ def detect_pii(rows: list[dict[str, str]]) -> dict[str, int]:
             key = column.casefold()
             phone_field = any(token in key for token in ("phone", "mobile", "telephone"))
             aadhaar_field = any(token in key for token in ("aadhaar", "aadhar", "uid"))
-            if v.count("@") == 1 and re.fullmatch(r"[^@\\s]+@[^@\\s]+", v):
+            if v.count("@") == 1 and re.fullmatch(r"[^@\s]+@[^@\s]+", v):
                 counts["email"] += 1
             compact = re.sub(r"[^A-Za-z0-9]", "", v).upper()
             if PAN_RE.fullmatch(compact):
