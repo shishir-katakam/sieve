@@ -109,6 +109,13 @@ def decode_upload(value: str) -> bytes:
     return data
 
 
+def mask_schema(schema):
+    return {
+        name: {**field, "sample": [mask_value(v) for v in field.get("sample", [])]}
+        for name, field in schema.items()
+    }
+
+
 def public_result(headers, cleaned, operations):
     return {
         "headers": headers,
@@ -119,7 +126,7 @@ def public_result(headers, cleaned, operations):
             for row in cleaned["held"]
         ],
         "flagged": cleaned["flagged"],
-        "schema": cleaned["schema"],
+        "schema": mask_schema(cleaned["schema"]),
         "quality": cleaned["quality"],
         "invalid_counts": cleaned["invalid_counts"],
         "outliers": cleaned["outliers"],
@@ -148,6 +155,27 @@ def create_version(owner, filename, source_format, payload, policy, approved_by,
              parent_id, approved_by),
         )
     return {"id": vid, "created": now, "filename": filename, "quality": payload["quality"], "parent_id": parent_id}
+
+
+class ProfileRequest(Data):
+    filename: str = Field(min_length=1, max_length=256)
+    content_b64: str = Field(min_length=1, max_length=MAX_B64)
+
+
+@app.post("/advanced/profile")
+def advanced_profile(x: ProfileRequest, account=Depends(user)):
+    content = decode_upload(x.content_b64)
+    try:
+        headers, rows, source_format = parse_upload(x.filename, content)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    from advanced_engine import detect_pii, infer_types
+    schema = mask_schema(infer_types(headers, rows))
+    return {
+        "filename": x.filename, "format": source_format, "headers": headers,
+        "schema": mask_schema(schema), "pii": detect_pii(rows),
+        "rows": len(rows), "size_bytes": len(content),
+    }
 
 
 @app.post("/advanced/plan")
