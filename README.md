@@ -1,6 +1,6 @@
 # Sieve · Sandboxed CSV cleaning agent
 
-Inspect a CSV, turn an instruction into a constrained cleaning plan and approve a reproducible export. The sandbox never accepts arbitrary Python, shell commands or SQL. The agent cannot choose its own permissions.
+Use Sieve's original sandboxed CSV workflow or the expanded data-quality workspace for CSV, TSV, Excel and JSON datasets. Both workflows use explicit cleaning operations and review before export; no user-provided Python, shell commands or SQL are executed.
 
 **Interface update 2.3** · Independent, single-host application
 
@@ -52,6 +52,42 @@ To use an existing trusted local Ollama server, set OLLAMA_URL to its base addre
 Open the held record for Leo Chen. Choose **Correct a field**, enter a valid address and select **Apply and review**. A restricted worker replaces one cell, verifies all other records and expires the previous approval. The correction affects your working copy. Approve the new preview before exporting. Use the source editor for records with too many or too few columns. Record numbers count logical CSV rows including the header, so a quoted newline keeps its record number.
 
 Email keys compare case-insensitively. If the policy allows blanks, a record missing any part of an email key stays distinct. Recognized address headers include Email, Work Email and Email Address. Voicemail and Email Status are ignored. The local planner combines profiling and preview in one isolated worker. Approval starts a separate replay.
+
+## Expanded data-quality workspace
+
+The expanded workspace is available below the original CSV Import Lab. It adds a second import and review pipeline without changing the original isolated CSV worker.
+
+**Input formats and limits**
+
+The advanced workspace accepts UTF-8 CSV/TSV, XLSX and JSON. XLSX reads the active worksheet. JSON must be an array of objects or an object containing a `data` array; values must be scalar strings, numbers, booleans or null. The advanced import limit is 1 MB, 10,000 records, 100 columns, 250,000 cells and 8,192 characters per cell. This is separate from the original core CSV workflow's 500 KB / 50-header limit.
+
+**Schema and cleaning**
+
+- Column types are inferred as email, phone, date, numeric or categorical. Header aliases are mapped to canonical names and shown in the review, for example `E-Mail ID → email`, `Mobile Number → phone`, and `DOB → date`.
+- Dates are output as `YYYY-MM-DD`. Day/month/year is the default for India; choose month/day/year for US-style ambiguous dates. Invalid dates are held for review.
+- Indian phone numbers have spaces, dashes and recognized +91 / 91 / leading-zero prefixes removed. Valid 10-digit mobile numbers are retained; invalid phone values are flagged.
+- Name and city fields are trimmed and title-cased. Known city variants include Hyd → Hyderabad, BLR/Bangalore → Bengaluru and Bombay → Mumbai.
+- Currency symbols and thousands separators are removed from inferred numeric columns. Parenthesized negatives remain negative. Percentages are converted to decimal fractions (for example, 12.5% becomes 0.125).
+- Exact duplicate records are removed. The fuzzy option additionally compares names at a similarity threshold of 0.88 when normalized phone numbers match.
+- Numeric outliers are flagged with IQR checks when there are at least four numeric values, plus domain checks such as age outside 0–120, marks outside 0–100 and negative salary/income. Outliers remain in the accepted dataset but are visibly flagged for review.
+- Missing values can be filled per column using mean or median for numeric columns, mode, or the literal value `Unknown`. The preview reports how many accepted cells were filled.
+- Natural-language custom rules are compiled to a finite typed operation set. The current parser supports numeric row filters such as “remove rows where age is below 18” (also above/over and equal-to comparisons). A sentence that cannot be safely compiled is explicitly marked unsupported and is not applied; the ordinary cleaning operations still run.
+
+**Review, privacy and exports**
+
+The preview shows accepted, held and flagged records, inferred schema, header mapping, completeness, duplicate counts, invalid counts, outliers and detected PII. Dates that cannot be parsed, filter matches and duplicate candidates are held; invalid phones and outliers are warnings rather than automatic row deletion.
+
+Aadhaar-like numbers, PANs, phone numbers and email addresses are detected heuristically and masked in all advanced exports. There is no unmasked export toggle. CSV, XLSX, JSON and SQL INSERT statements are available, along with a PDF quality report and a separate held-record CSV. The XLSX export includes Accepted and Held sheets. The PDF includes before/after completeness and accepted-record comparison bars plus quality counts.
+
+**Workspace roles, schedules and versions**
+
+The first persistent account is the workspace admin. Subsequent accounts created through the admin member panel are members. When migrating an older database without roles, the earliest persistent account becomes admin and the other existing persistent accounts become members; temporary demo accounts remain admins within their isolated demo sessions.
+
+Members can inspect and submit datasets. Admins see the pending queue and must approve or reject a submission before a version is created. Admins can also create weekly policies. Members can queue a new file against an enabled policy; the single-process scheduler checks every 30 seconds and processes queued files on the policy's next weekly run, then creates a version owned by the uploading member. Scheduled files use the already-approved policy and do not wait for per-file approval.
+
+Approved datasets are kept in version history. Admins can inspect all workspace versions and create a rollback version; members can see and export their own versions. The rollback creates a new version that points to the selected prior version, rather than overwriting history.
+
+**Storage note:** immediate previews store a source hash and the masked review result, not the uploaded raw file. A file queued for a weekly policy is stored as a SQLite BLOB until its scheduled processing completes, after which the BLOB is cleared; the status and any processing error remain in the audit record. The database and backups are not encrypted by Sieve itself. Use encrypted storage and access-controlled backups for real personal or customer data.
 
 ## API examples
 
