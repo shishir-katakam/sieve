@@ -59,7 +59,7 @@ The expanded workspace is available below the original CSV Import Lab. It adds a
 
 **Input formats and limits**
 
-The advanced workspace accepts UTF-8 CSV/TSV, XLSX and JSON. XLSX reads the active worksheet. JSON must be an array of objects or an object containing a `data` array; values must be scalar strings, numbers, booleans or null. The advanced import limit is 1 MB, 10,000 records, 100 columns, 250,000 cells and 8,192 characters per cell. This is separate from the original core CSV workflow's 500 KB / 50-header limit.
+The advanced workspace accepts UTF-8 CSV/TSV, XLSX and JSON. File parsing, XML/XLSX reading, type inference, fuzzy matching and cleaning execute in a separate restricted subprocess with an 8-second CPU limit, 15-second wall timeout, 384 MiB address-space limit and the same seccomp filesystem/network restrictions used by the original CSV worker. XLSX reads the active worksheet. JSON must be an array of objects or an object containing a `data` array; values must be scalar strings, numbers, booleans or null. The advanced import limit is 1 MB, 10,000 records, 100 columns, 250,000 cells and 8,192 characters per cell. This is separate from the original core CSV workflow's 500 KB / 50-header limit.
 
 **Schema and cleaning**
 
