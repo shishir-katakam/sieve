@@ -196,7 +196,7 @@ def resolve(token):
         return None
     with db() as c:
         a = c.execute(
-            "select id,name,accounts.expires as guest from sessions join accounts on owner=id where hash=? and sessions.expires>? and (accounts.expires is null or accounts.expires>?)",
+            "select id,name,accounts.expires as guest,role from sessions join accounts on owner=id where hash=? and sessions.expires>? and (accounts.expires is null or accounts.expires>?)",
             (digest(token), time.time(), time.time()),
         ).fetchone()
         return dict(a) if a and (demo or a["guest"] is None) else None
@@ -224,11 +224,12 @@ class Login(Data):
     guest: bool = False
 
 
-def provision(name, password, reset=False):
+def provision(name, password, reset=False, role=None):
     check(
         re.fullmatch("[a-z][a-z0-9_-]{2,39}", name) and 12 <= len(password) <= 256,
         "Use a 3–40 character lowercase username and a password of 12–256 characters.",
     )
+    check(role in (None, "admin", "member"), "Role must be admin or member.")
     h = ph.hash(password)
     with db(True) as c:
         if reset:
@@ -239,12 +240,15 @@ def provision(name, password, reset=False):
                 ).rowcount,
                 "Unknown account",
             )
+            if role:
+                c.execute("update accounts set role=? where name=?", (role, name))
             c.execute(
                 "delete from sessions where owner=(select id from accounts where name=?)",
                 (name,),
             )
         else:
-            c.execute("insert into accounts(name,password) values(?,?)", (name, h))
+            assigned = role or ("admin" if c.execute("select count(*) from accounts where expires is null").fetchone()[0] == 0 else "member")
+            c.execute("insert into accounts(name,password,role) values(?,?,?)", (name, h, assigned))
 
 
 def purge(c):
@@ -301,7 +305,7 @@ def auth(x: Login, r: Request, response: Response):
             )
             name = "demo." + secrets.token_hex(8)
             uid = c.execute(
-                "insert into accounts(name,expires) values(?,?)", (name, exp)
+                "insert into accounts(name,expires,role) values(?,?,?)", (name, exp, "admin")
             ).lastrowid
             app.state.seed(c, uid)
         else:
