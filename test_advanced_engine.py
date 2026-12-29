@@ -26,7 +26,7 @@ class ImportTests(unittest.TestCase):
         tsv_headers, tsv_rows, tsv_fmt = parse_upload(
             "contacts.tsv", b"Name\tCity\nAsha\tHyd"
         )
-        self.assertEqual(tsv_fmt, "csv")
+        self.assertEqual(tsv_fmt, "tsv")
         self.assertEqual(tsv_headers, ["name", "city"])
         self.assertEqual(tsv_rows[0]["city"], "Hyd")
 
