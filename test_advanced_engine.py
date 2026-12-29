@@ -134,7 +134,7 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(_mask("AB CDE-1234-F"), "AB*****34F")
         self.assertEqual(_mask("123456789012"), "XXXX XXXX 9012")
         self.assertEqual(_mask("9876543210"), "XXXXXX3210")
-        self.assertEqual(_mask("0091 9876543210"), "XXXXXXXXX3210")
+        self.assertEqual(_mask("0091 9876543210"), "XXXXXXXXXX3210")
         counts = detect_pii([{"email": "bad@example", "mobile": "0091 9876543210"}])
         self.assertEqual(counts["email"], 1)
         self.assertEqual(counts["phone"], 1)
