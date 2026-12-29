@@ -29,7 +29,7 @@ Use a unique password of at least 12 characters. Regular mode disables guest acc
 1. Inspect the synthetic contacts. Open **Held** to see duplicates, missing fields and malformed email addresses. Switch to **Accepted** to see what will change.
 2. Open the sliders to review the policy, or switch to Manual and choose the rules. Use **Replan** after changing an instruction. Source, accepted and held tabs each show eight records per page. Every result can be inspected before approval.
 3. Choose **Approve & run**. Download the accepted CSV, the held CSV and an audit JSON file. The sample should yield 9 accepted rows and 3 held rows.
-4. Try a new UTF-8 file using the upload button, drag and drop, or the pencil editor. You can select comma, semicolon or tab in the editor. Limits are 500,000 bytes, 10,000 records and 50 distinct header fields. A field may contain up to 8,192 characters.
+4. Try a new UTF-8 file using the upload button, drag and drop, or the pencil editor. You can select comma, semicolon or tab in the editor. Limits are 500,000 bytes, 10,000 records, 50 distinct header fields and up to 100 fields in a record. Records whose field count does not match the header are held for review. A field may contain up to 8,192 characters.
 
 ## How the agent works
 
