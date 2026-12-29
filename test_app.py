@@ -543,7 +543,7 @@ class AdvancedWorkspace(unittest.TestCase):
         self.assertEqual(plan["quality"]["records_before"], 5)
         self.assertEqual(plan["quality"]["records_after"], 2)
         self.assertEqual(plan["duplicates_removed"], 1)
-        self.assertTrue(any(x["column"] == "age" and x["value"] == "XXXX XXXX 0250" for x in plan["outliers"]))
+        self.assertTrue(any(x["column"] == "age" and x["value"] == "250.0" for x in plan["outliers"]))
 
         denied = self.member.post("/advanced/approve", json={"ref": plan["ref"]})
         self.assertEqual(denied.status_code, 403)
