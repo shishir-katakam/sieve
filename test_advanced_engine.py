@@ -133,10 +133,6 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(_mask("9876543210"), "XXXXXX3210")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_fuzzy_comparison_window_is_reported_for_manual_review(self):
         headers = ["name", "phone"]
         rows = [
@@ -155,3 +151,6 @@ if __name__ == "__main__":
             )
         )
         self.assertGreaterEqual(result["invalid_counts"]["fuzzy_review"], 1)
+
+if __name__ == "__main__":
+    unittest.main()
