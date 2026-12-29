@@ -152,5 +152,14 @@ class ImportTests(unittest.TestCase):
         )
         self.assertGreaterEqual(result["invalid_counts"]["fuzzy_review"], 1)
 
+    def test_rejects_null_bytes_and_non_finite_json_values(self):
+        with self.assertRaisesRegex(ValueError, "Null bytes"):
+            parse_upload("bad.csv", b"name\nA\x00B")
+        with self.assertRaisesRegex(ValueError, "finite"):
+            parse_upload("bad.json", b'[{"score":NaN}]')
+        with self.assertRaisesRegex(ValueError, "Null bytes"):
+            parse_upload("bad.json", '[{"name":"A\\u0000B"}]'.encode("utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
