@@ -494,14 +494,16 @@ def advanced_create_member(x: MemberInput, account=Depends(user)):
 
 @app.get("/advanced/schedules")
 def advanced_schedules(account=Depends(user)):
-    admin(account["id"])
     with db() as conn:
-        rows = conn.execute("select * from advanced_schedules order by created desc").fetchall()
-    return {"schedules": [{
-        "id": r["id"], "name": r["name"], "goal": r["goal"], "enabled": bool(r["enabled"]),
-        "created": r["created"], "next_run": r["next_run"], "last_run": r["last_run"],
-        "last_error": r["last_error"]
-    } for r in rows]}
+        rows = conn.execute("select * from advanced_schedules where enabled=1 order by created desc").fetchall()
+    schedules = [{
+        "id": r["id"], "name": r["name"], "enabled": bool(r["enabled"]),
+        "created": r["created"], "next_run": r["next_run"],
+    } for r in rows]
+    if account.get("role") == "admin":
+        for item, row in zip(schedules, rows):
+            item.update(last_run=row["last_run"], last_error=row["last_error"])
+    return {"schedules": schedules}
 
 
 @app.post("/advanced/schedules")
