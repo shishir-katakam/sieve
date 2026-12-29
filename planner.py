@@ -138,11 +138,13 @@ def suggest(goal, profile, engine, *, trace=None):
     strict_intent = bool(
         re.search(
             r"\b(?:incomplete|missing|blank|empty|unanswered|null|non[- ]empty|fully populated|required|populated|filled|complete (?:rows?|records?|data|fields?))\b"
-            r"|\b(?:every|all)\s+(?:rows?|records?|cells?|fields?)\b.{0,35}\bcomplete\b",
+            r"|\b(?:every|all)\s+(?:rows?|records?|cells?|fields?)\b.{0,35}\bcomplete\b"
+            r"|\b(?:a|the)\s+value\s+in\s+(?:each|every|all)\s+(?:column|field|cell)\b"
+            r"|\b(?:each|every|all)\s+(?:column|field|cell)\b.{0,30}\b(?:filled|populated|required)\b",
             text,
         )
         and re.search(
-            r"\b(?:remove|discard|drop|get rid of|exclude|reject|hold|delete|require|required|need|must|ensure|enforce|only keep|keep only|validate|clean|prepare|filter|process)\b",
+            r"\b(?:remove|discard|drop|get rid of|exclude|reject|hold|delete|require|required|need|must|ensure|enforce|only keep|keep only|keep|validate|clean|prepare|filter|process)\b",
             text,
         )
     )
