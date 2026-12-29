@@ -360,6 +360,7 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
     invalid = Counter()
     duplicates = set()
     outliers = []
+    filled_changes = []
     fuzzy_comparisons = 0
     fuzzy_comparison_limit = 25000
     original_nonempty = sum(bool(str(v).strip()) for r in rows for k, v in r.items() if k != "_record")
@@ -452,6 +453,10 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
                 fill = "Unknown"
             for r in missing_rows:
                 r[col] = str(fill)
+                filled_changes.append({
+                    "record": r["_record"], "column": col,
+                    "strategy": strategy, "value": str(fill),
+                })
         elif kind == "filter_rows":
             col, operator, target = op["column"], op["operator"], float(op["value"])
             kept = []
@@ -514,12 +519,8 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
     kept = [r for r in rows if r["_record"] not in held_reasons]
     # Invalid phone and outlier values remain visible as flagged warnings; dates/filter/fuzzy dupes are held.
     kept_by_id = {r["_record"]: r for r in kept}
-    filled_count = sum(
-        1 for original in before
-        if original["_record"] in kept_by_id
-        for h in headers
-        if not _text(original.get(h, "")) and _text(kept_by_id[original["_record"]].get(h, ""))
-    )
+    visible_fills = [item for item in filled_changes if item["record"] in kept_by_id]
+    filled_count = len(visible_fills)
     after_nonempty = sum(bool(_text(r.get(h, ""))) for r in kept for h in headers)
     completeness_before = round(100 * original_nonempty / max(1, cells), 2)
     completeness_after = round(100 * after_nonempty / max(1, len(kept) * len(headers)), 2)
@@ -537,6 +538,7 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
         "invalid_counts": dict(invalid),
         "outliers": outliers,
         "missing_filled": filled_count,
+        "filled": visible_fills,
         "pii": pii_counts,
         "quality": {"completeness_before": completeness_before, "completeness_after": completeness_after, "records_before": len(input_rows), "records_after": len(kept), "duplicates_removed": len(duplicates), "invalid_counts": dict(invalid), "missing_filled": filled_count},
         "export_rows": export_rows,
