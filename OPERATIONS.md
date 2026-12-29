@@ -46,7 +46,7 @@ Admins can create weekly cleaning policies. The scheduler is an in-process threa
 
 The advanced workspace masks detected Aadhaar-like identifiers, PAN, phone numbers and email addresses in previews, versioned outputs and exports. This is a masking control, not encryption or a guarantee that every possible PII format will be detected. The database, WAL files and backups contain account credentials, policy metadata and versioned masked datasets; pending scheduled uploads temporarily contain the original file. Keep the database and backups on encrypted storage with restrictive filesystem permissions. Do not expose the SQLite file, WAL files or backup directory through the web server.
 
-Advanced file imports are limited to 1 MB, 10,000 rows, 100 columns, 250,000 cells and 8,192 characters per cell. XLSX reads only the active worksheet. JSON imports must be arrays of objects or an object with a `data` array. The advanced scheduled importer uses the same limits and parsing rules.
+Advanced parsing and cleaning run in a separate restricted subprocess with an 8-second CPU limit, 15-second wall timeout, 384 MiB address-space limit and the same seccomp filesystem/network restrictions as the original CSV worker. The API process accepts only the worker's structured JSON result. Advanced file imports are limited to 1 MB, 10,000 rows, 100 columns, 250,000 cells and 8,192 characters per cell. XLSX reads only the active worksheet. JSON imports must be arrays of objects or an object with a `data` array. The advanced scheduled importer uses the same limits and parsing rules.
 
 ## Monitoring and sign-off
 
