@@ -63,7 +63,7 @@ with db() as c:
     pragma journal_mode=WAL;
     create table if not exists accounts(
         id integer primary key autoincrement, name text not null unique,
-        password text, expires integer);
+        password text, expires integer, role text not null default 'admin');
     create table if not exists sessions(
         hash text primary key, owner integer not null references accounts on delete cascade, expires integer not null);
     create index if not exists sessions_owner on sessions(owner);
