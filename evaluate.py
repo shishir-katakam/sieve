@@ -1,49 +1,67 @@
-"""Compare local policy routing against explicit expected policies."""
-
+"""Evaluate MiniLM and optional local Ollama planner accuracy on 120 labelled cases."""
+import argparse
 import json
+import os
+from pathlib import Path
 
 from planner import suggest
 
-checks = [
-    ("Normalize emails in this CSV before outreach", "contacts", "full"),
-    ("Build a newsletter mailing list for the team", "contacts", "full"),
-    ("Check email syntax and dedup by email", "contacts", "email"),
-    ("Keep incomplete records but remove duplicate rows", "preserve", "full"),
-    ("Allow missing values and keep duplicates", "preserve", "none"),
-    ("Clean the entire dataset", "strict", "full"),
-    ("Only tidy the spaces, do not merge records", "minimal", "none"),
-    ("Can you strip extra whitespace only?", "minimal", "none"),
-    ("Get rid of rows with unanswered fields", "strict", "full"),
-    ("We need every record, including the ones with missing data", "preserve", "full"),
-    ("Require all columns to be filled, keep duplicates", "strict", "none"),
-    ("Clean up duplicate rows for importing", "strict", "full"),
-]
-checks += [
-    ("Throw away incomplete rows and merge identical pairs", "strict", "full"),
-    ("Strip leading spaces only", "minimal", "none"),
-    ("Some fields are optional. Please leave blanks alone", "preserve", "full"),
-    ("Check emails, one contact per email", "contacts", "email"),
-    ("Clean a list of leads for our newsletter", "contacts", "full"),
-    ("Clean the spreadsheet and keep duplicates", "strict", "none"),
-    ("Allow empty cells, keep duplicates", "preserve", "none"),
-    ("Get this file ready for analysis", "strict", "full"),
-]
-cases = []
-for goal, strategy, dedup in checks:
-    prediction = suggest(goal, {"emails": [1]}, "minilm")
-    actual = [prediction.strategy, prediction.dedup]
-    cases.append(
-        dict(
-            split="development" if len(cases) < 12 else "additional",
-            goal=goal,
-            expected=[strategy, dedup],
-            actual=actual,
-            match=actual == [strategy, dedup],
-        )
-    )
-print(
-    json.dumps(
-        dict(n=len(checks), matched=sum(r["match"] for r in cases), results=cases),
-        indent=2,
-    )
-)
+
+def evaluate(cases, engine, limit=None):
+    selected = cases[:limit] if limit else cases
+    results = []
+    correct = 0
+    failed = 0
+    for case in selected:
+        try:
+            prediction = suggest(case["instruction"], {}, engine)
+            actual = {"strategy": prediction.strategy, "dedup": prediction.dedup}
+            matched = actual == case["expected"]
+            correct += int(matched)
+            results.append({
+                "id": case["id"], "expected": case["expected"],
+                "actual": actual, "correct": matched,
+            })
+        except Exception as exc:
+            failed += 1
+            results.append({
+                "id": case["id"], "expected": case["expected"],
+                "error": type(exc).__name__ + ": " + str(exc)[:160],
+                "correct": False,
+            })
+    n = len(selected)
+    return {
+        "engine": engine,
+        "cases": n,
+        "correct": correct,
+        "failed": failed,
+        "accuracy": round(correct / n, 4) if n else None,
+        "results": results,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ollama-limit", type=int, default=120)
+    parser.add_argument("--details", action="store_true")
+    args = parser.parse_args()
+    fixture = json.loads(Path(__file__).with_name("advanced_eval_cases.json").read_text())
+    cases = fixture["cases"]
+    mini = evaluate(cases, "minilm")
+    report = {"fixture": fixture["count"], "minilm": mini}
+    if os.getenv("OLLAMA_URL"):
+        report["ollama"] = evaluate(cases, "ollama", args.ollama_limit)
+    else:
+        report["ollama"] = {
+            "status": "not_run",
+            "reason": "Set OLLAMA_URL and OLLAMA_MODEL to evaluate the local Ollama planner.",
+        }
+    if not args.details:
+        for engine in ("minilm", "ollama"):
+            if engine in report and "results" in report[engine]:
+                report[engine].pop("results")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
