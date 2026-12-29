@@ -198,7 +198,7 @@ def advanced_plan(x: AdvancedPlan, account=Depends(user)):
         conn.execute(
             "insert into advanced_plans(id,owner,created,expires,filename,source_hash,payload,status) values(?,?,?,?,?,?,?,'pending')",
             (plan_id, account["id"], created, created + 3600, x.filename, source_hash,
-             json.dumps({"format": source_format, "data": payload, "rule": rule}, ensure_ascii=False, separators=(",", ":"))),
+             json.dumps({"format": source_format, "data": payload, "rule": rule, "goal": x.goal}, ensure_ascii=False, separators=(",", ":"))),
         )
     return JSONResponse({
         "ref": plan_id,
@@ -207,7 +207,7 @@ def advanced_plan(x: AdvancedPlan, account=Depends(user)):
         "filename": x.filename,
         "source_format": source_format,
         "source_hash": source_hash,
-        "schema": schema,
+        "schema": mask_schema(schema),
         "typed_rule": rule,
         "instruction": {"text": x.goal, "status": "compiled" if rule else ("unsupported" if x.goal.strip() else "none"), "operation": rule},
         "quality": payload["quality"],
