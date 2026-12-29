@@ -12,7 +12,6 @@ import secrets
 import sqlite3
 import threading
 import time
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Literal
 
@@ -20,7 +19,7 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import Field
 
-from advanced_engine import clean_rows, parse_upload, plan_operations
+from advanced_engine import _numeric, clean_rows, parse_upload, plan_operations
 from platform_api import Data, app, check, db, provision, user
 
 with db() as conn:
@@ -369,17 +368,9 @@ def build_json(payload):
         for header in headers:
             value = row.get(header, "")
             if schema.get(header, {}).get("type") == "numeric" and value not in ("", None):
-                try:
-                    numeric = Decimal(str(value))
-                    if numeric.is_finite():
-                        if numeric == numeric.to_integral_value():
-                            value = int(numeric)
-                        else:
-                            as_float = float(numeric)
-                            if math.isfinite(as_float):
-                                value = as_float
-                except (InvalidOperation, OverflowError, ValueError):
-                    pass
+                numeric = _numeric(str(value))
+                if numeric is not None and math.isfinite(numeric):
+                    value = int(numeric) if numeric.is_integer() else numeric
             converted[header] = value
         typed_rows.append(converted)
     document = {
@@ -403,13 +394,10 @@ def build_sql(headers, rows, filename, schema=None):
         for h in headers:
             value = row.get(h, "")
             if schema.get(h, {}).get("type") == "numeric" and value not in ("", None):
-                try:
-                    numeric = Decimal(str(value))
-                    if numeric.is_finite():
-                        sql_values.append(format(numeric, "f"))
-                        continue
-                except InvalidOperation:
-                    pass
+                numeric = _numeric(str(value))
+                if numeric is not None and math.isfinite(numeric):
+                    sql_values.append(str(int(numeric)) if numeric.is_integer() else repr(numeric))
+                    continue
             sql_values.append(_sql_literal(value))
         vals = ", ".join(sql_values)
         values.append(f'INSERT INTO "{table}" ({cols}) VALUES ({vals});')
@@ -433,11 +421,9 @@ def build_xlsx(payload):
             value = row.get(h, "")
             kind = payload["schema"].get(h, {}).get("type")
             if kind == "numeric" and value not in ("", None):
-                try:
-                    number = float(value)
+                number = _numeric(str(value))
+                if number is not None and math.isfinite(number):
                     value = int(number) if number.is_integer() else number
-                except (TypeError, ValueError):
-                    pass
             cells.append(value)
         sheet.append(cells)
     for row in sheet.iter_rows():
