@@ -267,16 +267,19 @@ def _mask(value: str) -> str:
 def detect_pii(rows: list[dict[str, str]]) -> dict[str, int]:
     counts = Counter()
     for row in rows:
-        for value in row.values():
+        for column, value in row.items():
             v = value.strip()
+            key = column.casefold()
+            phone_field = any(token in key for token in ("phone", "mobile", "telephone"))
+            aadhaar_field = any(token in key for token in ("aadhaar", "aadhar", "uid"))
             if EMAIL_RE.fullmatch(v):
                 counts["email"] += 1
             if PAN_RE.fullmatch(v.upper()):
                 counts["pan"] += 1
             digits = re.sub(r"\D", "", v)
-            if len(digits) == 12 and not digits.startswith("91"):
+            if len(digits) == 12 and (aadhaar_field or not phone_field and not digits.startswith("91")):
                 counts["aadhaar"] += 1
-            if len(digits) == 10 or (len(digits) in (12, 13) and (digits.startswith("91") or digits.startswith("0091"))):
+            if len(digits) == 10 or (phone_field and len(digits) in (12, 13)) or (len(digits) in (12, 13) and (digits.startswith("91") or digits.startswith("0091"))):
                 counts["phone"] += 1
     return dict(counts)
 
@@ -473,11 +476,12 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
             held_reasons[row_id] = "; ".join(reasons)
     kept = [r for r in rows if r["_record"] not in held_reasons]
     # Invalid phone and outlier values remain visible as flagged warnings; dates/filter/fuzzy dupes are held.
-    current_by_id = {r["_record"]: r for r in rows}
+    kept_by_id = {r["_record"]: r for r in kept}
     filled_count = sum(
         1 for original in before
+        if original["_record"] in kept_by_id
         for h in headers
-        if not _text(original.get(h, "")) and _text(current_by_id.get(original["_record"], {}).get(h, ""))
+        if not _text(original.get(h, "")) and _text(kept_by_id[original["_record"]].get(h, ""))
     )
     after_nonempty = sum(bool(_text(r.get(h, ""))) for r in kept for h in headers)
     completeness_before = round(100 * original_nonempty / max(1, cells), 2)
