@@ -161,21 +161,28 @@ def suggest(goal, profile, engine, *, trace=None):
     elif re.search(r"\b(?:validate|check|lowercase|normalize|normalise)\s+(?:e-?mail|contacts)\b", text):
         strategy = "contacts"
 
-    keep_duplicates = bool(
+    # Duplicate retention/removal is resolved per clause so a request to keep
+    # blanks does not accidentally override a separate request to deduplicate.
+    duplicate_clauses = [
+        part.strip()
+        for part in re.split(r"[.;]|\\bbut\\b|\\bhowever\\b|\\bthen\\b", text)
+        if part.strip()
+    ]
+    keep_duplicates = any(
         re.search(
-            r"\b(?:do not|don't|never|dont|without)\b.{0,70}\b(?:deduplicat\w*|dedup\w*|merge|remove|drop|delete|discard|collapse|eliminate)\b",
-            text,
+            r"\b(?:do not|don't|never|dont|without)\s+(?:deduplicat\w*|dedup\w*|merge|remove|drop|delete|discard|collapse|eliminate)\b[^.;]{0,35}\b(?:duplicates?|repeated(?:\s+(?:rows?|records?|entries?))?|identical(?:\s+(?:rows?|records?))?)\b",
+            clause,
         )
         or re.search(
-            r"\b(?:keep|retain|preserve|leave|allow)\b.{0,55}\b(?:all\s+|every\s+|each\s+|any\s+)?(?:exact\s+)?(?:duplicates?|repeated(?:\s+(?:rows?|records?|entries?))?|identical(?:\s+(?:rows?|records?))?|duplicate\s+(?:rows?|records?|entries?))\b",
-            text,
+            r"\b(?:keep|retain|preserve|leave|allow)\s+(?:(?:all|every|each|any|exact)\s+)?(?:duplicates?|repeated(?:\s+(?:rows?|records?|entries?))?|identical(?:\s+(?:rows?|records?))?|duplicate\s+(?:rows?|records?|entries?))\b",
+            clause,
         )
         or re.search(
-            r"\b(?:keep|retain|preserve)\b.{0,40}\b(?:all|every|each)\s+(?:original\s+)?(?:rows?|records?|entries?)\b",
-            text,
+            r"\b(?:keep|retain|preserve)\s+(?:all|every|each)\s+(?:original\s+)?(?:rows?|records?|entries?)\b",
+            clause,
         )
-        or re.search(r"\b(?:no dedup|without deduplication)\b", text)
-    )
+        for clause in duplicate_clauses
+    ) or bool(re.search(r"\b(?:no dedup|without deduplication)\b", text))
 
     email_dedup = bool(
         re.search(r"\b(?:by|per|on|using)\s+(?:the\s+)?e-?mail(?:\s+address)?\b", text)
