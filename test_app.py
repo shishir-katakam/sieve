@@ -683,7 +683,7 @@ class AdvancedWorkspace(unittest.TestCase):
         run_due_schedules()
         status = self.member.get("/advanced/inbox").json()["files"][0]
         self.assertTrue(status["processed"])
-        self.assertIn("Scheduled policy columns are missing", status["error"])
+        self.assertIn("Missing-value strategy refers to an unknown column: age", status["error"])
 
 
     def test_weekly_inbox_enforces_per_member_queue_limit(self):
