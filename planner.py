@@ -140,7 +140,7 @@ def suggest(goal, profile, engine, *, trace=None):
         )
     )
 
-    if minimal_intent:
+    if minimal_intent and not (strict_intent and not preserve_blanks):
         strategy = "minimal"
     elif email_intent:
         strategy = "contacts"
@@ -194,11 +194,15 @@ def suggest(goal, profile, engine, *, trace=None):
     remove_duplicates = bool(
         re.search(r"\bdeduplicat\w*\b|\bdedup\w*\b", text)
         or re.search(
-            r"\b(?:remove|drop|discard|delete|merge|collapse|eliminate|clean up)\b.{0,65}\b(?:duplicate|repeated|identical)\w*\b",
+            r"\b(?:remove|drop|discard|delete|merge|collapse|eliminate|hold|clean|clean up)\b.{0,65}\b(?:duplicate|repeated|identical)\w*\b",
             text,
         )
         or re.search(
             r"\b(?:exact|identical|duplicate|repeated)\b.{0,35}\b(?:rows?|records?|entries?|pairs?)\b",
+            text,
+        )
+        or re.search(
+            r"\bkeep\s+only\s+one\s+copy\b.{0,35}\bduplicates?\b",
             text,
         )
     )
