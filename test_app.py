@@ -486,3 +486,147 @@ for test in (lambda:open('/dev/null'),socket.socket):
             }
             actual = suggest("Prepare the survey export for import", {}, "ollama")
             self.assertEqual((actual.strategy, actual.dedup), ("preserve", "none"))
+
+
+class AdvancedWorkspace(unittest.TestCase):
+    def setUp(self):
+        base.buckets.clear()
+        self.admin = client()
+        self.username = "member_" + secrets.token_hex(4)
+        self.password = secrets.token_urlsafe(18)
+        created = self.admin.post(
+            "/advanced/members",
+            json={"username": self.username, "password": self.password},
+        )
+        self.assertEqual(created.status_code, 200, created.text)
+        self.member = TestClient(app)
+        login = self.member.post(
+            "/auth", json={"name": self.username, "password": self.password}
+        )
+        self.assertEqual(login.status_code, 200, login.text)
+        self.csv = (
+            'E-Mail ID,Mobile Number,DOB,Age,Salary,Marks,Name,City,Note\n'
+            'rahul@example.com,+91 98765-43210,12/01/2026,21,"₹50,000",80,Rahul Sharma,Hyd,=1+1\n'
+            'rahul2@example.com,9876543210,Jan 12 2026,22,60000,85,Rahul Shrama,Hyderabad,plain\n'
+            'amy@example.com,8765432109,2026-01-12,18,40000,95,Amy Shah,Bombay,plain\n'
+            'old@example.com,12345,31/02/2026,250,-5000,140,Old Person,blr,plain\n'
+            'teen@example.com,7654321098,2026-02-10,17,30000,75,Teen,Delhi,plain\n'
+        ).encode("utf-8")
+        import base64
+        self.upload = {
+            "filename": "customers.csv",
+            "content_b64": base64.b64encode(self.csv).decode("ascii"),
+            "goal": "remove rows where age is below 18",
+            "date_order": "DMY",
+            "missing": {},
+            "use_fuzzy": True,
+        }
+
+    def test_member_preview_admin_approval_and_all_exports(self):
+        profile = self.member.post(
+            "/advanced/profile",
+            json={"filename": self.upload["filename"], "content_b64": self.upload["content_b64"]},
+        )
+        self.assertEqual(profile.status_code, 200, profile.text)
+        profile_data = profile.json()
+        self.assertEqual(profile_data["schema_mapping"]["E-Mail ID"], "email")
+        self.assertEqual(profile_data["schema_mapping"]["Mobile Number"], "phone")
+        self.assertEqual(profile_data["schema"]["age"]["type"], "numeric")
+
+        planned = self.member.post("/advanced/plan", json=self.upload)
+        self.assertEqual(planned.status_code, 200, planned.text)
+        plan = planned.json()
+        self.assertEqual(plan["role"], "member")
+        self.assertEqual(plan["status"], "pending_admin_review")
+        self.assertEqual(plan["typed_rule"]["column"], "age")
+        self.assertEqual(plan["typed_rule"]["operator"], "lt")
+        self.assertEqual(plan["quality"]["records_before"], 5)
+        self.assertEqual(plan["quality"]["records_after"], 2)
+        self.assertEqual(plan["duplicates_removed"], 1)
+        self.assertTrue(any(x["column"] == "age" and x["value"] == "XXXX XXXX 0250" for x in plan["outliers"]))
+
+        denied = self.member.post("/advanced/approve", json={"ref": plan["ref"]})
+        self.assertEqual(denied.status_code, 403)
+        denied_queue = self.member.get("/advanced/pending")
+        self.assertEqual(denied_queue.status_code, 403)
+
+        queue = self.admin.get("/advanced/pending")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        item = next(x for x in queue.json()["pending"] if x["ref"] == plan["ref"])
+        self.assertEqual(item["schema_mapping"]["E-Mail ID"], "email")
+        approved = self.admin.post("/advanced/approve", json={"ref": plan["ref"]})
+        self.assertEqual(approved.status_code, 200, approved.text)
+        version_id = approved.json()["version"]["id"]
+
+        versions = self.member.get("/advanced/versions")
+        self.assertEqual(versions.status_code, 200, versions.text)
+        self.assertIn(version_id, [v["id"] for v in versions.json()["versions"]])
+
+        csv_export = self.member.get(f"/advanced/export/{version_id}/csv").json()
+        csv_bytes = base64.b64decode(csv_export["data_b64"])
+        self.assertIn(b"'=1+1", csv_bytes)
+        self.assertNotIn(b"rahul@example.com", csv_bytes)
+        self.assertIn(b"ra***@e***", csv_bytes)
+
+        xlsx_export = self.member.get(f"/advanced/export/{version_id}/xlsx").json()
+        xlsx_bytes = base64.b64decode(xlsx_export["data_b64"])
+        self.assertTrue(xlsx_bytes.startswith(b"PK"))
+        from openpyxl import load_workbook
+        workbook = load_workbook(io.BytesIO(xlsx_bytes), data_only=False)
+        sheet = workbook["Accepted"]
+        note_column = [cell.value for cell in sheet[1]].index("note") + 1
+        self.assertEqual(sheet.cell(2, note_column).data_type, "s")
+        self.assertEqual(sheet.cell(2, note_column).value, "=1+1")
+        workbook.close()
+
+        json_export = self.member.get(f"/advanced/export/{version_id}/json").json()
+        self.assertIn("data_b64", json_export)
+        self.assertNotIn(b"rahul@example.com", base64.b64decode(json_export["data_b64"]))
+
+        sql_export = self.member.get(f"/advanced/export/{version_id}/sql").json()
+        sql_bytes = base64.b64decode(sql_export["data_b64"])
+        self.assertIn(b"INSERT INTO", sql_bytes)
+        self.assertNotIn(b"rahul@example.com", sql_bytes)
+
+        pdf_export = self.member.get(f"/advanced/export/{version_id}/pdf").json()
+        pdf_bytes = base64.b64decode(pdf_export["data_b64"])
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4"))
+        self.assertIn(b"Completeness before", pdf_bytes)
+        self.assertIn(b"Accepted records", pdf_bytes)
+
+    def test_weekly_policy_processes_member_upload(self):
+        schedule = self.admin.post(
+            "/advanced/schedules",
+            json={"name": "Weekly test import", "goal": "", "date_order": "DMY", "missing": {}, "use_fuzzy": False},
+        )
+        self.assertEqual(schedule.status_code, 200, schedule.text)
+        schedule_id = schedule.json()["id"]
+
+        visible = self.member.get("/advanced/schedules")
+        self.assertEqual(visible.status_code, 200, visible.text)
+        self.assertIn(schedule_id, [x["id"] for x in visible.json()["schedules"]])
+
+        import base64
+        queued = self.member.post(
+            "/advanced/inbox",
+            json={
+                "schedule_id": schedule_id,
+                "filename": "weekly.json",
+                "content_b64": base64.b64encode(b'[{"Name":"Mia","City":"Hyd"}]').decode("ascii"),
+            },
+        )
+        self.assertEqual(queued.status_code, 200, queued.text)
+        self.assertEqual(self.member.get("/advanced/inbox").json()["files"][0]["processed"], False)
+
+        with base.db(True) as conn:
+            conn.execute("update advanced_schedules set next_run=0 where id=?", (schedule_id,))
+        from advanced_api import run_due_schedules
+        run_due_schedules()
+
+        statuses = self.member.get("/advanced/inbox")
+        self.assertEqual(statuses.status_code, 200, statuses.text)
+        self.assertTrue(statuses.json()["files"][0]["processed"])
+        self.assertIsNone(statuses.json()["files"][0]["error"])
+        member_versions = self.member.get("/advanced/versions").json()["versions"]
+        self.assertTrue(any(v["filename"] == "weekly.json" for v in member_versions))
+
