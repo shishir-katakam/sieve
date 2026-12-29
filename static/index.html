@@ -195,6 +195,15 @@ Prepare a mailing list. Normalize emails and remove duplicates by email.</textar
             <button class="primary" id="advancedPlan" disabled>Build cleaning preview</button>
           </div>
         </div>
+        <div class="advanced-card" id="advancedScheduleInbox">
+          <h3>Queue for an approved weekly policy</h3>
+          <p>Members can upload new files to a policy created by an administrator. They are processed automatically on its weekly run.</p>
+          <label for="advancedQueueFile">Choose a new file</label>
+          <input id="advancedQueueFile" type="file" accept=".csv,.tsv,.xlsx,.json" />
+          <label for="advancedScheduleSelect">Weekly policy</label>
+          <select id="advancedScheduleSelect" aria-label="Choose weekly policy"></select>
+          <button class="outline" id="advancedQueueUpload">Queue file</button>
+        </div>
         <div id="advancedReview" class="advanced-review" aria-live="polite"></div>
         <div class="advanced-actions" id="advancedExports" hidden></div>
         <div class="advanced-admin" id="advancedAdmin" hidden>
@@ -211,10 +220,6 @@ Prepare a mailing list. Normalize emails and remove duplicates by email.</textar
               <input id="advancedScheduleName" maxlength="80" placeholder="Weekly customer import" />
               <button class="outline" id="advancedCreateSchedule">Create weekly policy</button>
               <div id="advancedSchedules" class="advanced-results"></div>
-              <label for="advancedQueueFile">Queue file for a weekly policy</label>
-              <input id="advancedQueueFile" type="file" accept=".csv,.tsv,.xlsx,.json" />
-              <select id="advancedScheduleSelect" aria-label="Choose weekly policy"></select>
-              <button class="outline" id="advancedQueueUpload">Queue file</button>
             </div>
             <div>
               <h4>Members</h4>
