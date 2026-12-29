@@ -642,3 +642,35 @@ class AdvancedWorkspace(unittest.TestCase):
         member_versions = self.member.get("/advanced/versions").json()["versions"]
         self.assertTrue(any(v["filename"] == "weekly.json" for v in member_versions))
 
+
+
+    def test_weekly_policy_reports_changed_schema_instead_of_silent_skip(self):
+        import base64
+        schedule = self.admin.post(
+            "/advanced/schedules",
+            json={
+                "name": "Weekly age fill",
+                "goal": "",
+                "date_order": "DMY",
+                "missing": {"age": "mean"},
+                "use_fuzzy": False,
+            },
+        )
+        self.assertEqual(schedule.status_code, 200, schedule.text)
+        schedule_id = schedule.json()["id"]
+        queued = self.member.post(
+            "/advanced/inbox",
+            json={
+                "schedule_id": schedule_id,
+                "filename": "changed-schema.json",
+                "content_b64": base64.b64encode(b'[{"Name":"Mia","City":"Hyd"}]').decode("ascii"),
+            },
+        )
+        self.assertEqual(queued.status_code, 200, queued.text)
+        with base.db(True) as conn:
+            conn.execute("update advanced_schedules set next_run=0 where id=?", (schedule_id,))
+        from advanced_api import run_due_schedules
+        run_due_schedules()
+        status = self.member.get("/advanced/inbox").json()["files"][0]
+        self.assertTrue(status["processed"])
+        self.assertIn("Scheduled policy columns are missing", status["error"])
