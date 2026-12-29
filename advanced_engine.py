@@ -119,7 +119,7 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
             return headers, records, "xlsx", mapping
         except ImportError as exc:
             raise ValueError("XLSX support is not installed. Install the pinned openpyxl dependency.") from exc
-        except (OSError, ValueError, StopIteration, BadZipFile, KeyError) as exc:
+        except Exception as exc:
             if isinstance(exc, ValueError):
                 raise
             raise ValueError("Unable to read this XLSX workbook.") from exc
@@ -153,6 +153,8 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
 
 
 def _validate_dataset(headers: list[str], rows: list[dict[str, str]]) -> None:
+    if any("\\x00" in h for h in headers) or any("\\x00" in value for row in rows for value in row.values()):
+        raise ValueError("Null bytes are not allowed in headers or cells.")
     if len(headers) * len(rows) > MAX_CELLS:
         raise ValueError("Limit datasets to 250,000 cells.")
     if any(len(value) > MAX_CELL for row in rows for value in row.values()):
