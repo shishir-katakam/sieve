@@ -141,7 +141,9 @@ def suggest(goal, profile, engine, *, trace=None):
             r"|\b(?:every|all)\s+(?:rows?|records?|cells?|fields?)\b.{0,35}\bcomplete\b"
             r"|\b(?:a|the)\s+value\s+in\s+(?:each|every|all)\s+(?:column|field|cell)\b"
             r"|\b(?:each|every|all)\s+(?:column|field|cell)\b.{0,30}\b(?:filled|populated|required)\b"
-            r"|\b(?:require|required|need|must|ensure)\s+(?:all|every|each)\s+(?:the\s+)?(?:fields?|columns?|cells?)\b",
+            r"|\b(?:require|required|need|must|ensure)\s+(?:all|every|each)\s+(?:the\s+)?(?:fields?|columns?|cells?)\b"
+            r"|\bno\s+(?:missing|blank|empty|null)\s+(?:fields?|columns?|cells?|values?)\b"
+            r"|\b(?:all|every|each)\s+(?:fields?|columns?|cells?)\s+(?:are\s+)?(?:present|complete|filled|required)\b",
             text,
         )
         and re.search(
@@ -150,14 +152,14 @@ def suggest(goal, profile, engine, *, trace=None):
         )
     )
 
-    if minimal_intent and not (strict_intent and not preserve_blanks):
-        strategy = "minimal"
-    elif preserve_blanks:
+    if preserve_blanks:
         strategy = "preserve"
     elif strict_intent:
         strategy = "strict"
     elif email_intent:
         strategy = "contacts"
+    elif minimal_intent:
+        strategy = "minimal"
     elif re.search(r"\b(?:validate|check|lowercase|normalize|normalise)\s+(?:e-?mail|contacts)\b", text):
         strategy = "contacts"
 
