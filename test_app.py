@@ -550,6 +550,16 @@ class AdvancedWorkspace(unittest.TestCase):
         denied_queue = self.member.get("/advanced/pending")
         self.assertEqual(denied_queue.status_code, 403)
 
+        legacy_raw = "name,email\\nAlice,alice@example.org\\nAlice,alice@example.org"
+        legacy_plan = self.member.post(
+            "/api", json={"action": "plan", "raw": legacy_raw, "goal": "Remove exact duplicates"}
+        )
+        self.assertEqual(legacy_plan.status_code, 200, legacy_plan.text)
+        legacy_approval = self.member.post(
+            "/api", json={"action": "approve", "raw": legacy_raw, "ref": legacy_plan.json()["ref"]}
+        )
+        self.assertEqual(legacy_approval.status_code, 403)
+
         queue = self.admin.get("/advanced/pending")
         self.assertEqual(queue.status_code, 200, queue.text)
         item = next(x for x in queue.json()["pending"] if x["ref"] == plan["ref"])
