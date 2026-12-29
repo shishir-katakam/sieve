@@ -70,7 +70,11 @@ with db() as c:
     """)
     columns = {row[1] for row in c.execute("pragma table_info(accounts)")}
     if "role" not in columns:
-        c.execute("alter table accounts add column role text not null default 'admin'")
+        c.execute("alter table accounts add column role text not null default 'member'")
+        c.execute(
+            "update accounts set role='admin' where id=(select min(id) from accounts where expires is null)"
+        )
+        c.execute("update accounts set role='admin' where expires is not null")
 
 
 def digest(t):
