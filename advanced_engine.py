@@ -147,7 +147,7 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
         headers, mapping = _normalise_rows(source_headers)
         records = [{mapping[k]: v for k, v in row.items()} for row in records]
         _validate_dataset(headers, records)
-        return headers, records, "csv"
+        return headers, records, "tsv" if name.endswith(".tsv") else "csv"
     except (UnicodeDecodeError, csv.Error, StopIteration) as exc:
         raise ValueError("Malformed CSV/TSV. Check UTF-8 encoding, delimiter and quotes.") from exc
 
