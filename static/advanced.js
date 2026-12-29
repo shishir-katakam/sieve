@@ -58,7 +58,7 @@
         "<p><b>Types:</b> "+Object.entries(d.schema).map(([k,v])=>esc(k)+": "+esc(v.type)).join(" · ")+"</p>"+
         "<p><b>Invalid / review counts:</b> "+Object.entries(d.invalid_counts||{}).map(([k,v])=>esc(k)+" "+v).join(" · ")+"</p>"+
         "<p><b>PII detected (masked in export):</b> "+Object.entries(d.pii||{}).map(([k,v])=>esc(k)+" "+v).join(" · ")+"</p>"+
-        (d.typed_rule?"<p><b>Typed custom rule:</b> "+esc(JSON.stringify(d.typed_rule))+"</p>")+
+        (d.instruction?.status==="compiled"?"<p><b>Typed custom rule:</b> "+esc(JSON.stringify(d.instruction.operation))+"</p>":d.instruction?.status==="unsupported"?"<p class='advanced-error'><b>Custom instruction not applied:</b> Sieve could not safely compile this sentence into a typed rule. The standard cleaning steps still run; change the instruction to a supported numeric row filter before approval.</p>":"")+
         "<details open><summary>Accepted preview</summary>"+table(headers,d.preview.accepted)+"</details>"+
         "<details><summary>Held rows</summary>"+table(headers,d.preview.held,true)+"</details>"+
         "<details><summary>Operations</summary><pre>"+esc(JSON.stringify(d.operations,null,2))+"</pre></details>"+
@@ -93,6 +93,7 @@
     if(!d.pending.length){root.textContent="No pending submissions.";return;}
     root.innerHTML=d.pending.map(x=>"<div class='advanced-item'><b>"+esc(x.filename)+"</b><p>From "+esc(x.uploader)+" · "+x.quality.records_before+" rows · "+x.quality.records_after+" accepted · "+x.quality.duplicates_removed+" duplicates</p>"+
       "<p>"+Object.entries(x.schema||{}).map(([k,v])=>esc(k)+": "+esc(v.type)).join(" · ")+"</p>"+
+      (x.instruction?.status==="compiled"?"<p><b>Typed rule:</b> "+esc(JSON.stringify(x.instruction.operation))+"</p>":x.instruction?.status==="unsupported"?"<p class='advanced-error'>Custom instruction was not compiled and will not run: "+esc(x.instruction.text)+"</p>":"")+
       "<details><summary>Masked accepted preview</summary><pre>"+esc(JSON.stringify(x.preview.accepted,null,2))+"</pre></details>"+
       "<details><summary>Masked held preview</summary><pre>"+esc(JSON.stringify(x.preview.held,null,2))+"</pre></details>"+
       "<button class='primary' data-approve='"+x.ref+"'>Approve</button><button class='outline' data-reject='"+x.ref+"'>Reject</button></div>").join("");
