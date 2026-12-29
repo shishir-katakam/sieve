@@ -294,9 +294,9 @@ def _quantile(values: list[float], q: float) -> float:
 def _natural_rule(goal: str, headers: list[str]):
     text = " ".join(goal.casefold().split())
     patterns = [
-        (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(below|less than|under) (-?\d+(?:\.\d+)?)", "lt"),
-        (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(above|greater than|over) (-?\d+(?:\.\d+)?)", "gt"),
-        (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(?:equal to|equals|=) (-?\d+(?:\.\d+)?)", "eq"),
+        (r"(?:remove|drop|exclude|delete) rows? where (.+?)\s+(?:is\s+)?(below|less than|under) (-?\d+(?:\.\d+)?)", "lt"),
+        (r"(?:remove|drop|exclude|delete) rows? where (.+?)\s+(?:is\s+)?(above|greater than|over) (-?\d+(?:\.\d+)?)", "gt"),
+        (r"(?:remove|drop|exclude|delete) rows? where (.+?)\s+(?:is\s+)?(?:equal to|equals|=) (-?\d+(?:\.\d+)?)", "eq"),
     ]
     for pattern, op in patterns:
         m = re.search(pattern, text)
