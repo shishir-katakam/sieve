@@ -11,6 +11,7 @@ import secrets
 import sqlite3
 import threading
 import time
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Literal
 
@@ -353,14 +354,27 @@ def build_csv(headers, rows):
     return out.getvalue().encode("utf-8")
 
 
-def build_sql(headers, rows, filename):
+def build_sql(headers, rows, filename, schema=None):
     table = re.sub(r"[^a-zA-Z0-9_]", "_", Path(filename).stem).strip("_").lower() or "cleaned_data"
     if table[0].isdigit():
         table = "dataset_" + table
     cols = ", ".join('"' + h.replace('"', '""') + '"' for h in headers)
+    schema = schema or {}
     values = []
     for row in rows:
-        vals = ", ".join(_sql_literal(row.get(h, "")) for h in headers)
+        sql_values = []
+        for h in headers:
+            value = row.get(h, "")
+            if schema.get(h, {}).get("type") == "numeric" and value not in ("", None):
+                try:
+                    numeric = Decimal(str(value))
+                    if numeric.is_finite():
+                        sql_values.append(format(numeric, "f"))
+                        continue
+                except InvalidOperation:
+                    pass
+            sql_values.append(_sql_literal(value))
+        vals = ", ".join(sql_values)
         values.append(f'INSERT INTO "{table}" ({cols}) VALUES ({vals});')
     return ("\n".join(values) + "\n").encode("utf-8")
 
@@ -495,7 +509,7 @@ def advanced_export(version_id: str, fmt: Literal["csv", "json", "sql", "xlsx", 
             data = json.dumps({"accepted": payload["rows"], "held": payload["held"], "quality": payload["quality"], "schema": payload["schema"]}, ensure_ascii=False, indent=2).encode()
             mime, ext = "application/json", "json"
         elif fmt == "sql":
-            data, mime, ext = build_sql(payload["headers"], payload["rows"], filename), "application/sql", "sql"
+            data, mime, ext = build_sql(payload["headers"], payload["rows"], filename, payload.get("schema")), "application/sql", "sql"
         elif fmt == "xlsx":
             data, mime, ext = build_xlsx(payload), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"
         else:
