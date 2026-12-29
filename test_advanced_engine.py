@@ -7,6 +7,7 @@ from advanced_engine import (
     _parse_date,
     _phone,
     clean_rows,
+    detect_pii,
     parse_upload,
     plan_operations,
 )
