@@ -209,6 +209,7 @@ def advanced_plan(x: AdvancedPlan, account=Depends(user)):
         "source_hash": source_hash,
         "schema": schema,
         "typed_rule": rule,
+        "instruction": {"text": x.goal, "status": "compiled" if rule else ("unsupported" if x.goal.strip() else "none"), "operation": rule},
         "quality": payload["quality"],
         "invalid_counts": payload["invalid_counts"],
         "duplicates_removed": payload["duplicates_removed"],
@@ -237,6 +238,7 @@ def advanced_pending(account=Depends(user)):
             "ref": row["id"], "owner": row["owner"], "uploader": row["uploader"],
             "created": row["created"], "expires": row["expires"], "filename": row["filename"],
             "format": data["format"], "quality": data["data"]["quality"],
+            "instruction": {"text": data.get("goal", ""), "status": "compiled" if data.get("rule") else ("unsupported" if data.get("goal", "").strip() else "none"), "operation": data.get("rule")},
             "schema": data["data"]["schema"], "preview": {
                 "accepted": data["data"]["rows"][:10], "held": data["data"]["held"][:10]
             }, "operations": data["data"]["operations"],
