@@ -265,6 +265,8 @@ def _mask(value: str) -> str:
     if PAN_RE.fullmatch(compact):
         return compact[:2] + "*****" + compact[-3:]
     digits = re.sub(r"\D", "", value)
+    if len(digits) == 11 and digits.startswith("0"):
+        return "XXXXXXX" + digits[-4:]
     if len(digits) == 14 and digits.startswith("0091"):
         return "XXXXXXXXXX" + digits[-4:]
     if len(digits) == 12 and digits.isdigit():
