@@ -34,6 +34,20 @@ Revoke ends sessions. Reset changes the password interactively and revokes token
 
 Restore to a fresh path and start a separate local instance with `DB_PATH=/absolute/path/to/restored.db python manage.py run --port 8999`. Verify a persistent user, inspect the expected application records and check /health. Stop the old process before switching DB_PATH. Keep the previous path for rollback. Do not detach an active database from its WAL files. Back up before every change.
 
+## Expanded data workspace operations
+
+The advanced data-quality workspace uses the same single SQLite database and one-process deployment model as the original app.
+
+The first persistent account is assigned the admin role. Accounts created afterward through the admin member panel are members. On an upgrade from a database that predates the role column, the migration assigns admin to the earliest persistent account and member to the other persistent accounts; temporary demo accounts remain isolated admins. Review the member list after migration before inviting users.
+
+Members can inspect and submit files through the advanced workspace. A submission stores its source hash and the masked preview/result for up to one hour pending review; the raw file is not retained by the immediate preview endpoint. Admins review the pending queue and approve or reject each plan. An approval and its dataset version are committed in one database transaction. Members can view and export versions they own; admins can see all workspace versions and create rollback versions. Rollback adds a new version and never overwrites an earlier one.
+
+Admins can create weekly cleaning policies. The scheduler is an in-process thread and checks for due policies every 30 seconds. It is intentionally designed for one app process: do not run multiple Uvicorn workers or multiple app replicas against the same database, or the scheduled job may be executed more than once. Members can upload new files to enabled policies. Files are stored as SQLite BLOBs until the policy's next scheduled weekly run; after success or failure the content is cleared and the processing status/error remains. Scheduled output is versioned under the uploading member's account and records the policy owner as approver. A scheduled policy is an admin-approved reusable instruction, so each queued file is processed automatically without a separate per-file approval.
+
+The advanced workspace masks detected Aadhaar-like identifiers, PAN, phone numbers and email addresses in previews, versioned outputs and exports. This is a masking control, not encryption or a guarantee that every possible PII format will be detected. The database, WAL files and backups contain account credentials, policy metadata and versioned masked datasets; pending scheduled uploads temporarily contain the original file. Keep the database and backups on encrypted storage with restrictive filesystem permissions. Do not expose the SQLite file, WAL files or backup directory through the web server.
+
+Advanced file imports are limited to 1 MB, 10,000 rows, 100 columns, 250,000 cells and 8,192 characters per cell. XLSX reads only the active worksheet. JSON imports must be arrays of objects or an object with a `data` array. The advanced scheduled importer uses the same limits and parsing rules.
+
 ## Monitoring and sign-off
 
 GET /health checks database readability. For aggregate HTTP status counters and total execution milliseconds, set a random METRICS_KEY of 24 or more characters and send it as a Bearer token to GET /metrics. Server-Timing and X-Request-ID support request tracing. Counters are process-local and reset on restart. Logs record request IDs, HTTP status and elapsed time. Monitor server exceptions, disk use, latency and rejected requests.
