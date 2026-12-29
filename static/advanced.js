@@ -117,6 +117,10 @@
     const d=await req("/advanced/members");
     $("advancedMembers").innerHTML=d.members.map(m=>"<div>"+esc(m.username)+" · "+esc(m.role)+"</div>").join("");
   }
+  async function loadInbox() {
+    const d=await req("/advanced/inbox");
+    $("advancedInboxStatus").innerHTML=d.files.map(x=>"<div class='advanced-item'><b>"+esc(x.filename)+"</b><p>"+esc(x.schedule)+" · "+new Date(x.created*1000).toLocaleString()+" · "+(x.processed?"Processed":"Queued")+(x.uploader?" · "+esc(x.uploader):"")+"</p>"+(x.error?"<p class='advanced-error'>"+esc(x.error)+"</p>":"")+"</div>").join("")||"No scheduled uploads.";
+  }
   async function createSchedule() {
     const name=$("advancedScheduleName").value.trim(); if(!name) throw new Error("Enter a policy name.");
     const d=await req("/advanced/schedules","POST",{name,goal:$("advancedGoal").value,date_order:$("advancedDateOrder").value,missing:missing(),use_fuzzy:$("advancedFuzzy").checked});
@@ -138,7 +142,7 @@
       const s=await req("/session"); state.role=s.account?.role||"member"; $("advancedRole").textContent=state.role.toUpperCase();
       if(state.role==="admin") {$("advancedAdmin").hidden=false;await Promise.all([loadPending(),loadMembers()]);}
       await loadSchedules();
-      await loadVersions();
+      await Promise.all([loadInbox(),loadVersions()]);
     } catch(e) { say("Sign in to use the expanded data workspace.",true); }
   }
   document.addEventListener("DOMContentLoaded",()=>{
@@ -148,7 +152,8 @@
     $("advancedLoadPending").onclick=()=>loadPending().catch(e=>say(e.message,true));
     $("advancedLoadVersions").onclick=()=>loadVersions().catch(e=>say(e.message,true));
     $("advancedCreateSchedule").onclick=()=>createSchedule().catch(e=>say(e.message,true));
-    $("advancedQueueUpload").onclick=()=>queueFile().catch(e=>say(e.message,true));
+    $("advancedQueueUpload").onclick=()=>queueFile().then(loadInbox).catch(e=>say(e.message,true));
+    $("advancedRefreshInbox").onclick=()=>loadInbox().catch(e=>say(e.message,true));
     $("advancedCreateMember").onclick=()=>createMember().catch(e=>say(e.message,true));
     init();
   });
