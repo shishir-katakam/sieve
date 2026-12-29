@@ -598,7 +598,10 @@ class AdvancedWorkspace(unittest.TestCase):
 
         json_export = self.member.get(f"/advanced/export/{version_id}/json").json()
         self.assertIn("data_b64", json_export)
-        self.assertNotIn(b"rahul@example.com", base64.b64decode(json_export["data_b64"]))
+        json_bytes = base64.b64decode(json_export["data_b64"])
+        self.assertNotIn(b"rahul@example.com", json_bytes)
+        json_document = json.loads(json_bytes)
+        self.assertIsInstance(json_document["accepted"][0]["age"], int)
 
         sql_export = self.member.get(f"/advanced/export/{version_id}/sql").json()
         sql_bytes = base64.b64decode(sql_export["data_b64"])
