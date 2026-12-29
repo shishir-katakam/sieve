@@ -69,6 +69,7 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(_numeric("₹1,25,000"), 125000)
         self.assertEqual(_numeric("(₹5,000)"), -5000)
         self.assertEqual(_numeric("12.5%"), 0.125)
+        self.assertIsNone(_numeric("1e9999"))
 
     def test_fuzzy_duplicate_invalid_date_and_outlier_review(self):
         headers = ["name", "city", "date", "phone", "age", "salary", "marks", "email"]
