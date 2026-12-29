@@ -102,22 +102,29 @@ def suggest(goal, profile, engine, *, trace=None):
 
     preserve_blanks = bool(
         re.search(
-            r"\b(?:allow|retain|preserve|keep|leave|accept)\b.{0,45}\b(?:missing|blank|empty|incomplete|null)\b",
+            r"\b(?:allow|retain|preserve|keep|leave|accept)\b(?:\s+(?:all|the|any|their))?\s+(?:rows?|records?|cells?|fields?|values?)?\s*(?:with|containing|including)?\s*(?:the\s+)?(?:missing|blank|empty|incomplete|null)\b",
             text,
         )
         or re.search(
-            r"\b(?:do not|don't|never|dont)\b.{0,55}\b(?:reject|remove|drop|discard|delete|filter|fill)\b.{0,35}\b(?:missing|blank|empty|incomplete|null)\b",
+            r"\b(?:keep|retain|preserve)\s+(?:all\s+)?(?:rows?|records?)\s+(?:including|with|containing)\s+(?:the\s+)?(?:missing|blank|empty|incomplete|null)\b",
             text,
         )
         or re.search(
-            r"\b(?:missing|blank|empty|null)\b.{0,35}\b(?:are|is|remain|may be|can be)?\s*(?:allowed|optional|fine|okay|ok)\b",
+            r"\b(?:missing|blank|empty|null)\b[^.;]{0,30}\b(?:are|is|remain|may be|can be)?\s*(?:allowed|optional|fine|okay|ok)\b",
             text,
         )
         or re.search(
             r"\b(?:some|these|all)?\s*(?:fields?|cells?|values?)\s+(?:are|can be|may be)\s+optional\b",
             text,
         )
-        or re.search(r"\b(?:do not|don't|never|dont)\s+fill\b.{0,35}\b(?:blank|missing|empty)\b", text)
+        or re.search(
+            r"\b(?:do not|don't|never|dont)\b[^.;]{0,28}\b(?:reject|remove|drop|discard|delete|filter|fill)\b[^.;]{0,28}\b(?:missing|blank|empty|incomplete|null)\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:do not|don't|never|dont)\s+fill\b[^.;]{0,30}\b(?:blank|missing|empty)\b",
+            text,
+        )
     )
 
     email_intent = bool(
@@ -142,12 +149,12 @@ def suggest(goal, profile, engine, *, trace=None):
 
     if minimal_intent and not (strict_intent and not preserve_blanks):
         strategy = "minimal"
-    elif email_intent:
-        strategy = "contacts"
     elif preserve_blanks:
         strategy = "preserve"
     elif strict_intent:
         strategy = "strict"
+    elif email_intent:
+        strategy = "contacts"
     elif re.search(r"\b(?:validate|check|lowercase|normalize|normalise)\s+(?:e-?mail|contacts)\b", text):
         strategy = "contacts"
 
