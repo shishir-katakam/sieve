@@ -83,6 +83,10 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
             raise ValueError("JSON must contain a non-empty array of objects (or an object with a data array).")
         if len(value) > MAX_ROWS:
             raise ValueError("Limit files to 10,000 records.")
+        if any(isinstance(cell, float) and not math.isfinite(cell) for row in value for cell in row.values()):
+            raise ValueError("JSON numeric values must be finite.")
+        if any(not isinstance(cell, (str, int, float, bool, type(None))) for row in value for cell in row.values()):
+            raise ValueError("JSON values must be scalar strings, numbers, booleans or null.")
         source_headers = list(dict.fromkeys(str(k) for row in value for k in row.keys()))
         headers, mapping = _normalise_rows(source_headers)
         records = [{mapping[str(k)]: _text(v) for k, v in row.items()} for row in value]
