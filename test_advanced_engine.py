@@ -128,9 +128,15 @@ class ImportTests(unittest.TestCase):
 
     def test_pii_masking(self):
         self.assertEqual(_mask("rahul@example.com"), "ra***@e***")
+        self.assertEqual(_mask("rahul@example"), "ra***@e***")
         self.assertEqual(_mask("ABCDE1234F"), "AB*****34F")
+        self.assertEqual(_mask("AB CDE-1234-F"), "AB*****34F")
         self.assertEqual(_mask("123456789012"), "XXXX XXXX 9012")
         self.assertEqual(_mask("9876543210"), "XXXXXX3210")
+        self.assertEqual(_mask("0091 9876543210"), "XXXXXXXXX3210")
+        counts = detect_pii([{"email": "bad@example", "mobile": "0091 9876543210"}])
+        self.assertEqual(counts["email"], 1)
+        self.assertEqual(counts["phone"], 1)
 
 
     def test_fuzzy_comparison_window_is_reported_for_manual_review(self):
