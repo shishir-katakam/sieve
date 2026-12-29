@@ -129,7 +129,7 @@ def public_result(headers, cleaned, operations):
         "schema": mask_schema(cleaned["schema"]),
         "quality": cleaned["quality"],
         "invalid_counts": cleaned["invalid_counts"],
-        "outliers": cleaned["outliers"],
+        "outliers": [{**item, "value": mask_value(item["value"])} for item in cleaned["outliers"]],
         "duplicates_removed": cleaned["duplicates_removed"],
         "missing_filled": cleaned["missing_filled"],
         "pii": cleaned["pii"],
@@ -375,7 +375,7 @@ def build_xlsx(payload):
                     pass
             cells.append(value)
         sheet.append(cells)
-    for row in sheet.iter_rows(min_row=2):
+    for row in sheet.iter_rows():
         for cell in row:
             cell.data_type = "s" if isinstance(cell.value, str) else cell.data_type
     sheet.freeze_panes = "A2"
@@ -391,6 +391,9 @@ def build_xlsx(payload):
             cell.fill = PatternFill("solid", fgColor="8E3B2B")
         for item in payload["held"]:
             held.append([item["record"], item["reason"], *item["values"]])
+        for row in held.iter_rows():
+            for cell in row:
+                cell.data_type = "s" if isinstance(cell.value, str) else cell.data_type
     stream = io.BytesIO()
     workbook.save(stream)
     return stream.getvalue()
