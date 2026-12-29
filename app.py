@@ -97,6 +97,8 @@ def api(x: Input, a=Depends(user)):
                 runs=history(c, uid),
                 ollama=bool(os.getenv("OLLAMA_URL")) and not a["guest"],
             )
+    if x.action == "approve":
+        check(a.get("role") == "admin", "Only admins can approve cleaning plans. Members must submit datasets for admin review.", 403)
     check(
         x.raw and len(x.raw.encode()) <= 500000 and "\0" not in x.raw,
         "Choose a nonempty UTF-8 file up to 500,000 bytes.",
