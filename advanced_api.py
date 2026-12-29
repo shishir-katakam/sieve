@@ -10,6 +10,9 @@ import math
 import re
 import secrets
 import sqlite3
+import tempfile
+import sys
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -19,8 +22,8 @@ from fastapi import Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import Field
 
-from advanced_engine import _numeric, clean_rows, parse_upload, plan_operations
-from platform_api import Data, app, check, db, provision, user
+from advanced_engine import _mask, _numeric
+from platform_api import Data, app, check, db, provision, user, root
 
 with db() as conn:
     conn.executescript("""
