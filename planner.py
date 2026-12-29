@@ -123,18 +123,18 @@ def suggest(goal, profile, engine, *, trace=None):
     email_intent = bool(
         re.search(r"\b(?:e-?mail|mailing list|newsletter|subscribers?)\b", text)
         and re.search(
-            r"\b(?:normalize|normalise|validate|check|lowercase|clean|prepare|dedup|deduplicate|unique|outreach|one per)\b",
+            r"\b(?:normalize|normalise|validate|check|lowercase|clean|prepare|build|create|use|identify|match|dedup|deduplicate|unique|outreach|one per)\b",
             text,
         )
     )
 
     strict_intent = bool(
         re.search(
-            r"\b(?:incomplete|missing|blank|empty|unanswered|null|non[- ]empty|fully populated|required|complete (?:rows?|records?|data|fields?))\b",
+            r"\b(?:incomplete|missing|blank|empty|unanswered|null|non[- ]empty|fully populated|required|populated|filled|complete (?:rows?|records?|data|fields?))\b"\n            r"|\b(?:every|all)\s+(?:rows?|records?|cells?|fields?)\b.{0,35}\bcomplete\b",
             text,
         )
         and re.search(
-            r"\b(?:remove|discard|drop|get rid of|exclude|reject|hold|delete|require|need|must|ensure|enforce|only keep|keep only|validate)\b",
+            r"\b(?:remove|discard|drop|get rid of|exclude|reject|hold|delete|require|required|need|must|ensure|enforce|only keep|keep only|validate|clean|prepare|filter|process)\b",
             text,
         )
     )
