@@ -182,7 +182,7 @@ def advanced_profile(x: ProfileRequest, account=Depends(user)):
 def advanced_plan(x: AdvancedPlan, account=Depends(user)):
     content = decode_upload(x.content_b64)
     try:
-        headers, rows, source_format = parse_upload(x.filename, content)
+        headers, rows, source_format, schema_mapping = parse_upload(x.filename, content)
         unknown = set(x.missing) - set(headers)
         check(not unknown, "Missing-value strategy refers to an unknown column: " + ", ".join(sorted(unknown)))
         operations, schema, rule = plan_operations(headers, rows, x.goal, x.date_order, x.missing, x.use_fuzzy)
