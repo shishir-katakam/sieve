@@ -18,10 +18,13 @@
     $("advancedMissing").replaceChildren(); $("advancedPlan").disabled=true;
     $("advancedReview").replaceChildren(); $("advancedExports").hidden=true;
   }
-  function renderSchema(schema) {
+  function renderSchema(schema, mapping={}) {
     state.schema=schema;
     const cols=Object.entries(schema||{});
-    $("advancedProfile").innerHTML="<b>"+cols.length+" inferred columns</b><table><thead><tr><th>Column</th><th>Type</th><th>Missing</th><th>Masked sample</th></tr></thead><tbody>"+
+    const changed=Object.entries(mapping).filter(([source,target])=>source!==target);
+    $("advancedProfile").innerHTML="<b>"+cols.length+" inferred columns</b>"+
+      (changed.length?"<p><b>Header mapping:</b> "+changed.map(([source,target])=>esc(source)+" → "+esc(target)).join(" · ")+"</p>":"")+
+      "<table><thead><tr><th>Column</th><th>Type</th><th>Missing</th><th>Masked sample</th></tr></thead><tbody>"+
       cols.map(([k,v])=>"<tr><td>"+esc(k)+"</td><td>"+esc(v.type)+"</td><td>"+v.missing+"</td><td>"+esc((v.sample||[]).join(", "))+"</td></tr>").join("")+"</tbody></table>";
     $("advancedMissing").innerHTML=cols.map(([k,v])=>"<label>"+esc(k)+"<select data-missing='"+esc(k)+"'><option value=''>Leave blank</option>"+
       (v.type==="numeric"?"<option value='mean'>Mean</option><option value='median'>Median</option>":"")+
@@ -41,7 +44,7 @@
     if(!state.file) throw new Error("Choose a file first.");
     say("Inspecting file and inferring types…");
     const d=await req("/advanced/profile","POST",{filename:state.file.name,content_b64:state.b64});
-    renderSchema(d.schema); $("advancedPlan").disabled=false;
+    renderSchema(d.schema,d.schema_mapping); $("advancedPlan").disabled=false;
     say(d.rows+" rows inspected. Choose any missing-value strategies, then build a preview.");
   }
   async function plan() {
@@ -56,6 +59,7 @@
         "<div class='advanced-metric'><strong>"+d.duplicates_removed+"</strong><small>Duplicates removed</small></div>"+
         "<div class='advanced-metric'><strong>"+q.missing_filled+"</strong><small>Missing values filled</small></div></div>"+
         "<p><b>Types:</b> "+Object.entries(d.schema).map(([k,v])=>esc(k)+": "+esc(v.type)).join(" · ")+"</p>"+
+        (Object.entries(d.schema_mapping||{}).some(([a,b])=>a!==b)?"<p><b>Header mapping:</b> "+Object.entries(d.schema_mapping).filter(([a,b])=>a!==b).map(([a,b])=>esc(a)+" → "+esc(b)).join(" · ")+"</p>":"")+
         "<p><b>Invalid / review counts:</b> "+Object.entries(d.invalid_counts||{}).map(([k,v])=>esc(k)+" "+v).join(" · ")+"</p>"+
         "<p><b>PII detected (masked in export):</b> "+Object.entries(d.pii||{}).map(([k,v])=>esc(k)+" "+v).join(" · ")+"</p>"+
         (d.instruction?.status==="compiled"?"<p><b>Typed custom rule:</b> "+esc(JSON.stringify(d.instruction.operation))+"</p>":d.instruction?.status==="unsupported"?"<p class='advanced-error'><b>Custom instruction not applied:</b> Sieve could not safely compile this sentence into a typed rule. The standard cleaning steps still run; change the instruction to a supported numeric row filter before approval.</p>":"")+
@@ -93,6 +97,7 @@
     if(!d.pending.length){root.textContent="No pending submissions.";return;}
     root.innerHTML=d.pending.map(x=>"<div class='advanced-item'><b>"+esc(x.filename)+"</b><p>From "+esc(x.uploader)+" · "+x.quality.records_before+" rows · "+x.quality.records_after+" accepted · "+x.quality.duplicates_removed+" duplicates</p>"+
       "<p>"+Object.entries(x.schema||{}).map(([k,v])=>esc(k)+": "+esc(v.type)).join(" · ")+"</p>"+
+      (Object.entries(x.schema_mapping||{}).some(([a,b])=>a!==b)?"<p><b>Header mapping:</b> "+Object.entries(x.schema_mapping).filter(([a,b])=>a!==b).map(([a,b])=>esc(a)+" → "+esc(b)).join(" · ")+"</p>":"")+
       (x.instruction?.status==="compiled"?"<p><b>Typed rule:</b> "+esc(JSON.stringify(x.instruction.operation))+"</p>":x.instruction?.status==="unsupported"?"<p class='advanced-error'>Custom instruction was not compiled and will not run: "+esc(x.instruction.text)+"</p>":"")+
       "<details><summary>Masked accepted preview</summary><pre>"+esc(JSON.stringify(x.preview.accepted,null,2))+"</pre></details>"+
       "<details><summary>Masked held preview</summary><pre>"+esc(JSON.stringify(x.preview.held,null,2))+"</pre></details>"+
