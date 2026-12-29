@@ -33,8 +33,8 @@ CITY_VARIANTS = {
     "blr": "Bengaluru", "bangalore": "Bengaluru", "bombay": "Mumbai",
     "calcutta": "Kolkata", "madras": "Chennai", "pune city": "Pune",
 }
-CURRENCY = re.compile(r"[₹$€£¥,\\s]")
-EMAIL_RE = re.compile(r"^[^@\\s]+@(?:[^@.\\s]+\\.)+[^@.\\s]+$")
+CURRENCY = re.compile(r"[₹$€£¥,\s]")
+EMAIL_RE = re.compile(r"^[^@\s]+@(?:[^@.\s]+\.)+[^@.\s]+$")
 PAN_RE = re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$")
 
 
@@ -122,7 +122,7 @@ def parse_upload(filename: str, content: bytes) -> tuple[list[str], list[dict[st
             raise ValueError("Unable to read this XLSX workbook.") from exc
     if not (name.endswith(".csv") or name.endswith(".tsv")):
         raise ValueError("Supported inputs are CSV, TSV, JSON and XLSX.")
-    delimiter = "\\t" if name.endswith(".tsv") else ","
+    delimiter = "\t" if name.endswith(".tsv") else ","
     try:
         reader = csv.reader(io.StringIO(content.decode("utf-8-sig"), newline=""), delimiter=delimiter, strict=True)
         source_headers = [_text(x) for x in next(reader, [])]
@@ -221,7 +221,7 @@ def _title(value: str) -> str:
 
 
 def _phone(value: str):
-    digits = re.sub(r"\\D", "", value)
+    digits = re.sub(r"\D", "", value)
     if digits.startswith("0091"):
         digits = digits[4:]
     elif digits.startswith("91") and len(digits) == 12:
@@ -258,7 +258,7 @@ def detect_pii(rows: list[dict[str, str]]) -> dict[str, int]:
                 counts["email"] += 1
             if PAN_RE.fullmatch(v.upper()):
                 counts["pan"] += 1
-            if len(re.sub(r"\\D", "", v)) == 12:
+            if len(re.sub(r"\D", "", v)) == 12:
                 counts["aadhaar"] += 1
             if len(re.sub(r"\\D", "", v)) in (10, 12, 13) and any(c.isdigit() for c in v):
                 counts["phone"] += 1
@@ -278,7 +278,7 @@ def _quantile(values: list[float], q: float) -> float:
 def _natural_rule(goal: str, headers: list[str]):
     text = " ".join(goal.casefold().split())
     patterns = [
-        (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(below|less than|under) (-?\\d+(?:\\.\\d+)?)", "lt"),
+        (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(below|less than|under) (-?\d+(?:\.\d+)?)", "lt"),
         (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(above|greater than|over) (-?\\d+(?:\\.\\d+)?)", "gt"),
         (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(?:equal to|equals|=) (-?\\d+(?:\\.\\d+)?)", "eq"),
     ]
