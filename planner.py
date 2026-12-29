@@ -83,50 +83,130 @@ def suggest(goal, profile, engine, *, trace=None):
     else:
         i = int((prototypes @ embed([text])[0]).argmax())
         strategy = examples[i][0]
-    # Explicit user constraints take precedence over either model's classification.
-    if re.search(r"only (?:trim|tidy)|(?:trim|strip) .*spaces? only", text):
+    # Explicit typed intent rules take precedence over either model.
+    minimal_intent = bool(
+        re.search(r"\bminimal\b|\btrim[- ]only\b", text)
+        or re.search(
+            r"\b(?:only|just|solely)\b.{0,55}\b(?:trim|strip|tidy|clean|fix|normalize)\b.{0,35}\b(?:spaces?|whitespace|spacing)\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:trim|strip|tidy)\b.{0,35}\b(?:extra|leading|trailing|surrounding)?\s*(?:spaces?|whitespace)\b",
+            text,
+        )
+        or re.search(r"\b(?:whitespace|spacing)\s+(?:cleanup|cleaning|tidying|only)\b", text)
+        or re.search(r"\b(?:fix|tidy|clean)\s+(?:the\s+)?spacing(?:\s+only)?\b", text)
+        or re.search(r"\bexcept\s+(?:for\s+)?(?:surrounding|leading|trailing|extra)\s+spaces?\b", text)
+        or re.search(r"\bno other cleanup\b.{0,45}\b(?:trim|strip|whitespace)\b", text)
+    )
+
+    preserve_blanks = bool(
+        re.search(
+            r"\b(?:allow|retain|preserve|keep|leave|accept)\b.{0,45}\b(?:missing|blank|empty|incomplete|null)\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:do not|don't|never|dont)\b.{0,55}\b(?:reject|remove|drop|discard|delete|filter|fill)\b.{0,35}\b(?:missing|blank|empty|incomplete|null)\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:missing|blank|empty|null)\b.{0,35}\b(?:are|is|remain|may be|can be)?\s*(?:allowed|optional|fine|okay|ok)\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:some|these|all)?\s*(?:fields?|cells?|values?)\s+(?:are|can be|may be)\s+optional\b",
+            text,
+        )
+        or re.search(r"\b(?:do not|don't|never|dont)\s+fill\b.{0,35}\b(?:blank|missing|empty)\b", text)
+    )
+
+    email_intent = bool(
+        re.search(r"\b(?:e-?mail|mailing list|newsletter|subscribers?)\b", text)
+        and re.search(
+            r"\b(?:normalize|normalise|validate|check|lowercase|clean|prepare|dedup|deduplicate|unique|outreach|one per)\b",
+            text,
+        )
+    )
+
+    strict_intent = bool(
+        re.search(
+            r"\b(?:incomplete|missing|blank|empty|unanswered|null|non[- ]empty|fully populated|required|complete (?:rows?|records?|data|fields?))\b",
+            text,
+        )
+        and re.search(
+            r"\b(?:remove|discard|drop|get rid of|exclude|reject|hold|delete|require|need|must|ensure|enforce|only keep|keep only|validate)\b",
+            text,
+        )
+    )
+
+    if minimal_intent:
         strategy = "minimal"
-    elif re.search(
-        r"(?:remove|discard|drop|get rid of|exclude|reject|hold) [^.,;]{0,30}(?:unanswered|null|incomplete|missing|blank|empty)|(?:require|need) (?:all|every) (?:columns?|fields?)",
-        text,
-    ) and not re.search(r"\b(?:not|don.t) (?:remove|drop|discard)", text):
-        strategy = "strict"
-    elif re.search(
-        r"\b(?:allow|retain|preserve|keep) (?:the )?(?:(?:rows?|records?) (?:with|containing) )?(?:missing|blank|empty|incomplete|null)",
-        text,
-    ):
+    elif email_intent:
+        strategy = "contacts"
+    elif preserve_blanks:
         strategy = "preserve"
-    elif re.search(r"(validate|check|lowercase|normalize) (?:e-?mail|contacts)", text):
+    elif strict_intent:
+        strategy = "strict"
+    elif re.search(r"\b(?:validate|check|lowercase|normalize|normalise)\s+(?:e-?mail|contacts)\b", text):
         strategy = "contacts"
 
-    if (
-        re.search(r"(validate|lowercase|normalize) e-?mail", text)
-        and strategy != "minimal"
-    ):
-        strategy = "contacts"
-    preserve_duplicates = re.search(
-        r"\b(?:do not|don't|never|dont) (?:dedup\w*|(?:merge|remove|drop|delete|discard) (?:any )?(?:duplicates?|rows?|records?))\b"
-        r"|\b(?:keep|retain|preserve) (?:(?:all |the )?(?:exact )?duplicates?|all (?:rows|records))\b",
-        text,
+    keep_duplicates = bool(
+        re.search(
+            r"\b(?:do not|don't|never|dont|without)\b.{0,70}\b(?:deduplicat\w*|dedup\w*|merge|remove|drop|delete|discard|collapse|eliminate)\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:keep|retain|preserve|leave|allow)\b.{0,55}\b(?:all\s+|every\s+|each\s+|any\s+)?(?:exact\s+)?(?:duplicates?|repeated(?:\s+(?:rows?|records?|entries?))?|identical(?:\s+(?:rows?|records?))?|duplicate\s+(?:rows?|records?|entries?))\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:keep|retain|preserve)\b.{0,40}\b(?:all|every|each)\s+(?:original\s+)?(?:rows?|records?|entries?)\b",
+            text,
+        )
+        or re.search(r"\b(?:no dedup|without deduplication)\b", text)
     )
-    # Read requirements for missing cells separately from duplicate instructions.
-    allow_blanks = re.search(
-        r"\b(?:do not|don't|never|dont) (?:remove|drop|discard|delete|reject|exclude) [^.,;]{0,30}(?:blank|missing|incomplete|empty)"
-        r"|\b(?:keep|preserve|retain) (?:all )?(?:rows|records) including (?:the )?(?:blank|missing|incomplete|empty)",
-        text,
+
+    email_dedup = bool(
+        re.search(r"\b(?:by|per|on|using)\s+(?:the\s+)?e-?mail(?:\s+address)?\b", text)
+        or re.search(
+            r"\b(?:one|single)\s+(?:record|row|contact|subscriber)\s+(?:for|per)\s+(?:each\s+)?(?:the\s+)?e-?mail\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:e-?mail)(?:\s+address)?\b.{0,50}\b(?:unique|key|identifier|dedup|duplicate|one per)\b",
+            text,
+        )
+        or re.search(
+            r"\buse\b.{0,30}\be-?mail\b.{0,55}\b(?:identify|match|dedup|duplicate|unique|key)\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:deduplicat\w*|dedup\w*|match|merge|remove|drop|check|validate|lowercase|normalize|normalise)\b.{0,55}\b(?:by|on|using|with|same)\b.{0,20}\be-?mail\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:remove|drop|discard|delete|merge|deduplicat\w*|dedup\w*)\b.{0,35}\b(?:duplicate|repeated)\s+(?:e-?mail|emails|addresses?)\b",
+            text,
+        )
     )
-    if allow_blanks and strategy != "minimal":
-        strategy = "preserve"
-    if preserve_duplicates or re.search(
-        r"\bno dedup|\b(?:keep|retain|preserve) (?:each|every) (?:row|record)\b", text
-    ):
+
+    remove_duplicates = bool(
+        re.search(r"\bdeduplicat\w*\b|\bdedup\w*\b", text)
+        or re.search(
+            r"\b(?:remove|drop|discard|delete|merge|collapse|eliminate|clean up)\b.{0,65}\b(?:duplicate|repeated|identical)\w*\b",
+            text,
+        )
+        or re.search(
+            r"\b(?:exact|identical|duplicate|repeated)\b.{0,35}\b(?:rows?|records?|entries?|pairs?)\b",
+            text,
+        )
+    )
+
+    if keep_duplicates:
         dedup = "none"
-    elif re.search(r"\b(?:by|per|on) (?:the )?e-?mail\b", text):
+    elif email_dedup:
         dedup = "email"
-    elif re.search(
-        r"\b(?:exact|identical) (?:row|record|duplicate)|\b(?:remove|drop|discard|delete|merge) (?:the |all )?duplicates?\b",
-        text,
-    ):
+    elif remove_duplicates:
         dedup = "full"
     elif strategy == "minimal":
         dedup = "none"
