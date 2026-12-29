@@ -511,6 +511,7 @@ class AdvancedWorkspace(unittest.TestCase):
             'amy@example.com,8765432109,2026-01-12,18,40000,95,Amy Shah,Bombay,plain\n'
             'old@example.com,12345,31/02/2026,250,-5000,140,Old Person,blr,plain\n'
             'teen@example.com,7654321098,2026-02-10,17,30000,75,Teen,Delhi,plain\n'
+            'badphone@example.com,12345,2026-02-12,24,35000,77,No Phone,Chennai,plain\n'
         ).encode("utf-8")
         import base64
         self.upload = {
@@ -541,8 +542,12 @@ class AdvancedWorkspace(unittest.TestCase):
         self.assertEqual(plan["status"], "pending_admin_review")
         self.assertEqual(plan["typed_rule"]["column"], "age")
         self.assertEqual(plan["typed_rule"]["operator"], "lt")
-        self.assertEqual(plan["quality"]["records_before"], 5)
-        self.assertEqual(plan["quality"]["records_after"], 2)
+        self.assertEqual(plan["quality"]["records_before"], 6)
+        self.assertEqual(plan["quality"]["records_after"], 3)
+        self.assertTrue(
+            any(item["record"] == 7 and "Invalid phone" in " ".join(item["issues"])
+                for item in plan["preview"]["flagged"])
+        )
         self.assertEqual(plan["duplicates_removed"], 1)
         self.assertTrue(any(x["column"] == "age" and x["value"] == "250.0" for x in plan["outliers"]))
 
