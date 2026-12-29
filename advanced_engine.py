@@ -526,7 +526,7 @@ def clean_rows(headers: list[str], input_rows: list[dict[str, str]], operations:
     completeness_before = round(100 * original_nonempty / max(1, cells), 2)
     completeness_after = round(100 * after_nonempty / max(1, len(kept) * len(headers)), 2)
     # PII masking is applied only when preparing exports, never to the reviewer's working values.
-    pii_counts = detect_pii([{h: _text(r.get(h, "")) for h in headers} for r in kept])
+    pii_counts = detect_pii([{h: _text(r.get(h, "")) for h in headers} for r in before])
     export_rows = [{h: (_mask(_text(r.get(h, ""))) if mask_pii else _text(r.get(h, ""))) for h in headers} for r in kept]
     raw_exports = [{h: _text(r.get(h, "")) for h in headers} for r in kept]
     return {
