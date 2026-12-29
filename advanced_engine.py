@@ -239,7 +239,7 @@ def _mask(value: str) -> str:
     if EMAIL_RE.fullmatch(value):
         local, domain = value.split("@", 1)
         return (local[:2] + "***@" + domain[:1] + "***")
-    digits = re.sub(r"\\D", "", value)
+    digits = re.sub(r"\D", "", value)
     if len(digits) == 12 and digits.isdigit():
         return "XXXX XXXX " + digits[-4:]
     if PAN_RE.fullmatch(value.upper()):
@@ -260,7 +260,7 @@ def detect_pii(rows: list[dict[str, str]]) -> dict[str, int]:
                 counts["pan"] += 1
             if len(re.sub(r"\D", "", v)) == 12:
                 counts["aadhaar"] += 1
-            if len(re.sub(r"\\D", "", v)) in (10, 12, 13) and any(c.isdigit() for c in v):
+            if len(re.sub(r"\D", "", v)) in (10, 12, 13) and any(c.isdigit() for c in v):
                 counts["phone"] += 1
     return dict(counts)
 
@@ -279,8 +279,8 @@ def _natural_rule(goal: str, headers: list[str]):
     text = " ".join(goal.casefold().split())
     patterns = [
         (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(below|less than|under) (-?\d+(?:\.\d+)?)", "lt"),
-        (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(above|greater than|over) (-?\\d+(?:\\.\\d+)?)", "gt"),
-        (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(?:equal to|equals|=) (-?\\d+(?:\\.\\d+)?)", "eq"),
+        (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(above|greater than|over) (-?\d+(?:\.\d+)?)", "gt"),
+        (r"(?:remove|drop|exclude|delete) rows? where ([a-z_][a-z0-9 _-]*) (?:is )?(?:equal to|equals|=) (-?\d+(?:\.\d+)?)", "eq"),
     ]
     for pattern, op in patterns:
         m = re.search(pattern, text)
