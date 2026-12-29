@@ -134,6 +134,7 @@ def public_result(headers, cleaned, operations):
         "outliers": [{**item, "value": mask_value(item["value"])} for item in cleaned["outliers"]],
         "duplicates_removed": cleaned["duplicates_removed"],
         "missing_filled": cleaned["missing_filled"],
+        "filled": [{**item, "value": mask_value(item["value"])} for item in cleaned["filled"]],
         "pii": cleaned["pii"],
         "operations": operations,
     }
@@ -244,7 +245,7 @@ def advanced_pending(account=Depends(user)):
             "instruction": {"text": data.get("goal", ""), "status": "compiled" if data.get("rule") else ("unsupported" if data.get("goal", "").strip() else "none"), "operation": data.get("rule")},
             "schema_mapping": data.get("schema_mapping", {}), "schema": data["data"]["schema"], "preview": {
                 "accepted": data["data"]["rows"][:10], "held": data["data"]["held"][:10],
-                "flagged": data["data"]["flagged"][:30],
+                "flagged": data["data"]["flagged"][:30], "filled": data["data"]["filled"][:50],
             }, "operations": data["data"]["operations"],
         })
     return {"pending": result}
