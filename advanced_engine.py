@@ -265,8 +265,8 @@ def _mask(value: str) -> str:
     if PAN_RE.fullmatch(compact):
         return compact[:2] + "*****" + compact[-3:]
     digits = re.sub(r"\D", "", value)
-    if len(digits) == 13 and digits.startswith("0091"):
-        return "XXXXXXXXX" + digits[-4:]
+    if len(digits) == 14 and digits.startswith("0091"):
+        return "XXXXXXXXXX" + digits[-4:]
     if len(digits) == 12 and digits.isdigit():
         return ("XXXXXXXX" if digits.startswith("91") else "XXXX XXXX ") + digits[-4:]
     if len(digits) == 10:
@@ -290,7 +290,7 @@ def detect_pii(rows: list[dict[str, str]]) -> dict[str, int]:
             digits = re.sub(r"\D", "", v)
             if len(digits) == 12 and (aadhaar_field or not phone_field and not digits.startswith("91")):
                 counts["aadhaar"] += 1
-            if len(digits) == 10 or (phone_field and len(digits) in (12, 13)) or (len(digits) in (12, 13) and (digits.startswith("91") or digits.startswith("0091"))):
+            if len(digits) == 10 or (phone_field and len(digits) in (12, 13)) or (len(digits) in (12, 13, 14) and (digits.startswith("91") or digits.startswith("0091"))):
                 counts["phone"] += 1
     return dict(counts)
 
