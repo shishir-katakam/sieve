@@ -140,7 +140,8 @@ def suggest(goal, profile, engine, *, trace=None):
             r"\b(?:incomplete|missing|blank|empty|unanswered|null|non[- ]empty|fully populated|required|populated|filled|complete (?:rows?|records?|data|fields?))\b"
             r"|\b(?:every|all)\s+(?:rows?|records?|cells?|fields?)\b.{0,35}\bcomplete\b"
             r"|\b(?:a|the)\s+value\s+in\s+(?:each|every|all)\s+(?:column|field|cell)\b"
-            r"|\b(?:each|every|all)\s+(?:column|field|cell)\b.{0,30}\b(?:filled|populated|required)\b",
+            r"|\b(?:each|every|all)\s+(?:column|field|cell)\b.{0,30}\b(?:filled|populated|required)\b"
+            r"|\b(?:require|required|need|must|ensure)\s+(?:all|every|each)\s+(?:the\s+)?(?:fields?|columns?|cells?)\b",
             text,
         )
         and re.search(
