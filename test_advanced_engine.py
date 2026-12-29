@@ -135,3 +135,23 @@ class ImportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_fuzzy_comparison_window_is_reported_for_manual_review(self):
+        headers = ["name", "phone"]
+        rows = [
+            {"name": "Person " + chr(65 + i) * 6, "phone": "9876543210"}
+            for i in range(27)
+        ]
+        operations, _, _ = plan_operations(headers, rows, "", "DMY", {}, True)
+        result = clean_rows(headers, rows, operations)
+        self.assertEqual(result["duplicates_removed"], 0)
+        self.assertEqual(result["quality"]["records_after"], 27)
+        self.assertTrue(
+            any(
+                "Fuzzy scan incomplete" in issue
+                for item in result["flagged"]
+                for issue in item["issues"]
+            )
+        )
+        self.assertGreaterEqual(result["invalid_counts"]["fuzzy_review"], 1)
