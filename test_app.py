@@ -571,6 +571,7 @@ class AdvancedWorkspace(unittest.TestCase):
         xlsx_export = self.member.get(f"/advanced/export/{version_id}/xlsx").json()
         xlsx_bytes = base64.b64decode(xlsx_export["data_b64"])
         self.assertTrue(xlsx_bytes.startswith(b"PK"))
+        import io
         from openpyxl import load_workbook
         workbook = load_workbook(io.BytesIO(xlsx_bytes), data_only=False)
         sheet = workbook["Accepted"]
