@@ -66,6 +66,7 @@
         "<details open><summary>Accepted preview</summary>"+table(headers,d.preview.accepted)+"</details>"+
         "<details><summary>Held rows</summary>"+table(headers,d.preview.held,true)+"</details>"+
         "<details><summary>Warnings on accepted rows ("+(d.preview.flagged||[]).length+")</summary><pre>"+esc(JSON.stringify(d.preview.flagged||[],null,2))+"</pre></details>"+
+        "<details><summary>Missing-value fills ("+(d.preview.filled||[]).length+")</summary><pre>"+esc(JSON.stringify(d.preview.filled||[],null,2))+"</pre></details>"+
         "<details><summary>Operations</summary><pre>"+esc(JSON.stringify(d.operations,null,2))+"</pre></details>"+
         (d.role==="admin"?"<button class='primary' id='advancedApprove'>Approve and save version</button>":"<p>Waiting for administrator approval. The preview shows masked values.</p>");
       if(d.role==="admin") $("advancedApprove").onclick=()=>approve(d.ref).catch(e=>say(e.message,true));
@@ -103,6 +104,7 @@
       "<details><summary>Masked accepted preview</summary><pre>"+esc(JSON.stringify(x.preview.accepted,null,2))+"</pre></details>"+
       "<details><summary>Masked held preview</summary><pre>"+esc(JSON.stringify(x.preview.held,null,2))+"</pre></details>"+
       "<details><summary>Warnings on accepted rows ("+(x.preview.flagged||[]).length+")</summary><pre>"+esc(JSON.stringify(x.preview.flagged||[],null,2))+"</pre></details>"+
+      "<details><summary>Missing-value fills ("+(x.preview.filled||[]).length+")</summary><pre>"+esc(JSON.stringify(x.preview.filled||[],null,2))+"</pre></details>"+
       "<button class='primary' data-approve='"+x.ref+"'>Approve</button><button class='outline' data-reject='"+x.ref+"'>Reject</button></div>").join("");
     root.querySelectorAll("[data-approve]").forEach(b=>b.onclick=()=>approve(b.dataset.approve).catch(e=>say(e.message,true)));
     root.querySelectorAll("[data-reject]").forEach(b=>b.onclick=async()=>{try{await req("/advanced/reject","POST",{ref:b.dataset.reject});say("Submission rejected.");await loadPending();}catch(e){say(e.message,true);}});
