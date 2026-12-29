@@ -183,6 +183,14 @@ def suggest(goal, profile, engine, *, trace=None):
             r"\b(?:keep|retain|preserve)\s+(?:all|every|each)\s+(?:original\s+)?(?:rows?|records?|entries?)\b",
             clause,
         )
+        or re.search(
+            r"\b(?:do not|don't|never|dont|without)\s+(?:deduplicat\w*|dedup\w*)\b",
+            clause,
+        )
+        or re.search(
+            r"\b(?:do not|don't|never|dont|without)\s+merge\s+(?:any\s+)?(?:rows?|records?|entries?)\b",
+            clause,
+        )
         for clause in duplicate_clauses
     ) or bool(re.search(r"\b(?:no dedup|without deduplication)\b", text))
 
