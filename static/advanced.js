@@ -93,6 +93,8 @@
     if(!d.pending.length){root.textContent="No pending submissions.";return;}
     root.innerHTML=d.pending.map(x=>"<div class='advanced-item'><b>"+esc(x.filename)+"</b><p>From "+esc(x.uploader)+" · "+x.quality.records_before+" rows · "+x.quality.records_after+" accepted · "+x.quality.duplicates_removed+" duplicates</p>"+
       "<p>"+Object.entries(x.schema||{}).map(([k,v])=>esc(k)+": "+esc(v.type)).join(" · ")+"</p>"+
+      "<details><summary>Masked accepted preview</summary><pre>"+esc(JSON.stringify(x.preview.accepted,null,2))+"</pre></details>"+
+      "<details><summary>Masked held preview</summary><pre>"+esc(JSON.stringify(x.preview.held,null,2))+"</pre></details>"+
       "<button class='primary' data-approve='"+x.ref+"'>Approve</button><button class='outline' data-reject='"+x.ref+"'>Reject</button></div>").join("");
     root.querySelectorAll("[data-approve]").forEach(b=>b.onclick=()=>approve(b.dataset.approve).catch(e=>say(e.message,true)));
     root.querySelectorAll("[data-reject]").forEach(b=>b.onclick=async()=>{try{await req("/advanced/reject","POST",{ref:b.dataset.reject});say("Submission rejected.");await loadPending();}catch(e){say(e.message,true);}});
@@ -134,7 +136,8 @@
   async function init() {
     try {
       const s=await req("/session"); state.role=s.account?.role||"member"; $("advancedRole").textContent=state.role.toUpperCase();
-      if(state.role==="admin") {$("advancedAdmin").hidden=false;await Promise.all([loadPending(),loadSchedules(),loadMembers()]);}
+      if(state.role==="admin") {$("advancedAdmin").hidden=false;await Promise.all([loadPending(),loadMembers()]);}
+      await loadSchedules();
       await loadVersions();
     } catch(e) { say("Sign in to use the expanded data workspace.",true); }
   }
