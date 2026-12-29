@@ -68,6 +68,9 @@ with db() as c:
         hash text primary key, owner integer not null references accounts on delete cascade, expires integer not null);
     create index if not exists sessions_owner on sessions(owner);
     """)
+    columns = {row[1] for row in c.execute("pragma table_info(accounts)")}
+    if "role" not in columns:
+        c.execute("alter table accounts add column role text not null default 'admin'")
 
 
 def digest(t):
