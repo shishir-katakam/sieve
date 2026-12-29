@@ -355,6 +355,37 @@ def build_csv(headers, rows):
     return out.getvalue().encode("utf-8")
 
 
+def build_json(payload):
+    headers = payload["headers"]
+    schema = payload.get("schema", {})
+    typed_rows = []
+    for row in payload["rows"]:
+        converted = {}
+        for header in headers:
+            value = row.get(header, "")
+            if schema.get(header, {}).get("type") == "numeric" and value not in ("", None):
+                try:
+                    numeric = Decimal(str(value))
+                    if numeric.is_finite():
+                        if numeric == numeric.to_integral_value():
+                            value = int(numeric)
+                        else:
+                            as_float = float(numeric)
+                            if __import__("math").isfinite(as_float):
+                                value = as_float
+                except (InvalidOperation, OverflowError, ValueError):
+                    pass
+            converted[header] = value
+        typed_rows.append(converted)
+    document = {
+        "accepted": typed_rows,
+        "held": payload["held"],
+        "quality": payload["quality"],
+        "schema": schema,
+    }
+    return json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+
+
 def build_sql(headers, rows, filename, schema=None):
     table = re.sub(r"[^a-zA-Z0-9_]", "_", Path(filename).stem).strip("_").lower() or "cleaned_data"
     if table[0].isdigit():
@@ -507,7 +538,7 @@ def advanced_export(version_id: str, fmt: Literal["csv", "json", "sql", "xlsx", 
             held_headers = ["record", "reason", *payload["headers"]]
             data, mime, ext = build_csv(held_headers, held_rows), "text/csv", "held.csv"
         elif fmt == "json":
-            data = json.dumps({"accepted": payload["rows"], "held": payload["held"], "quality": payload["quality"], "schema": payload["schema"]}, ensure_ascii=False, indent=2).encode()
+            data = build_json(payload)
             mime, ext = "application/json", "json"
         elif fmt == "sql":
             data, mime, ext = build_sql(payload["headers"], payload["rows"], filename, payload.get("schema")), "application/sql", "sql"
