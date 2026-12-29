@@ -7,8 +7,10 @@
     <link rel="icon" href="/static/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/common.css" />
     <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/advanced.css" />
     <script src="/static/common.js" defer></script>
     <script src="/static/client.js" defer></script>
+    <script src="/static/advanced.js" defer></script>
   </head>
   <body>
     <header>
@@ -161,6 +163,79 @@ Prepare a mailing list. Normalize emails and remove duplicates by email.</textar
           </div>
         </aside>
       </div>
+      <section class="panel advanced-panel" id="advancedWorkspace" aria-labelledby="advancedTitle">
+        <div class="between advanced-heading">
+          <div>
+            <div class="mono eyebrow">EXPANDED DATA WORKSPACE</div>
+            <h2 id="advancedTitle">Data quality pipeline</h2>
+            <p>Import CSV, TSV, Excel or JSON. Inspect inferred types, review changes and export a versioned result.</p>
+          </div>
+          <span class="advanced-role" id="advancedRole">Workspace</span>
+        </div>
+        <div class="advanced-grid">
+          <div class="advanced-card">
+            <h3>1. Inspect a dataset</h3>
+            <label for="advancedFile">Choose a file</label>
+            <input id="advancedFile" type="file" accept=".csv,.tsv,.xlsx,.json" />
+            <button class="outline" id="advancedInspect">Inspect columns</button>
+            <div id="advancedProfile" class="advanced-results" aria-live="polite">No file inspected.</div>
+            <div id="advancedMissing" class="advanced-missing"></div>
+          </div>
+          <div class="advanced-card">
+            <h3>2. Configure cleaning</h3>
+            <label for="advancedGoal">Natural-language instruction</label>
+            <textarea id="advancedGoal" rows="3" maxlength="500" placeholder="Remove rows where age is below 18"></textarea>
+            <label for="advancedDateOrder">Ambiguous date order</label>
+            <select id="advancedDateOrder">
+              <option value="DMY">Day / Month / Year (India)</option>
+              <option value="MDY">Month / Day / Year</option>
+            </select>
+            <label class="advanced-check"><input id="advancedFuzzy" type="checkbox" checked /> Detect fuzzy duplicates using name + phone</label>
+            <label class="advanced-check"><input id="advancedMask" type="checkbox" checked disabled /> Mask PII in exports (required)</label>
+            <button class="primary" id="advancedPlan" disabled>Build cleaning preview</button>
+          </div>
+        </div>
+        <div id="advancedReview" class="advanced-review" aria-live="polite"></div>
+        <div class="advanced-actions" id="advancedExports" hidden></div>
+        <div class="advanced-admin" id="advancedAdmin" hidden>
+          <h3>Workspace administration</h3>
+          <div class="advanced-admin-grid">
+            <div>
+              <h4>Pending approvals</h4>
+              <button class="outline" id="advancedLoadPending">Refresh review queue</button>
+              <div id="advancedPending" class="advanced-results"></div>
+            </div>
+            <div>
+              <h4>Weekly cleaning</h4>
+              <label for="advancedScheduleName">Policy name</label>
+              <input id="advancedScheduleName" maxlength="80" placeholder="Weekly customer import" />
+              <button class="outline" id="advancedCreateSchedule">Create weekly policy</button>
+              <div id="advancedSchedules" class="advanced-results"></div>
+              <label for="advancedQueueFile">Queue file for a weekly policy</label>
+              <input id="advancedQueueFile" type="file" accept=".csv,.tsv,.xlsx,.json" />
+              <select id="advancedScheduleSelect" aria-label="Choose weekly policy"></select>
+              <button class="outline" id="advancedQueueUpload">Queue file</button>
+            </div>
+            <div>
+              <h4>Members</h4>
+              <label for="advancedUsername">Username</label>
+              <input id="advancedUsername" maxlength="40" autocomplete="off" />
+              <label for="advancedPassword">Temporary password (12+ characters)</label>
+              <input id="advancedPassword" type="password" maxlength="256" autocomplete="new-password" />
+              <button class="outline" id="advancedCreateMember">Create member account</button>
+              <div id="advancedMembers" class="advanced-results"></div>
+            </div>
+          </div>
+        </div>
+        <div class="advanced-history">
+          <div class="between">
+            <h3>Dataset versions</h3>
+            <button class="outline" id="advancedLoadVersions">Refresh versions</button>
+          </div>
+          <div id="advancedVersions" class="advanced-results">Approved datasets appear here.</div>
+        </div>
+        <div id="advancedNotice" role="status" aria-live="polite"></div>
+      </section>
     </main>
 
     <dialog id="dialog" aria-labelledby="modaltitle">
