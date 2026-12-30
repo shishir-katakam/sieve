@@ -421,6 +421,10 @@ function settings() {
     .filter(([source, target]) => source !== target)
     .map(([source, target]) => `<div class="between"><small>${esc(source)}</small><strong>→ ${esc(target)}</strong></div>`)
     .join("");
+  const typedRules = (plan?.quality?.typed_rules || []).map((rule) => {
+    const verb = rule.op === "lt" ? "below" : rule.op === "gt" ? "above" : "equals";
+    return `<div><small>Hold rows where <strong>${esc(rule.column)}</strong> is ${verb} <strong>${esc(rule.value)}</strong></small><small>Typed operation: ${esc(rule.op)}</small></div>`;
+  }).join("");
   modal(
     "Agent settings",
     `<label>Planner<select id="engine"><option value="minilm">MiniLM · local inference</option>${ollama ? '<option value="ollama">Ollama · configured server</option>' : ""}<option value="manual">Choose rules manually</option></select></label>
@@ -431,6 +435,7 @@ function settings() {
  <label>Date interpretation<select id="dateOrder"><option value="dmy">Day / month / year</option><option value="mdy">Month / day / year</option></select></label>
  <label><input id="maskPii" type="checkbox"> Mask Aadhaar, PAN, phone and email in exports</label>
  <h4>Detected header mapping</h4>${schemaMapping || "<small>No header renames were needed.</small>"}
+ <h4>Compiled instruction rules</h4>${typedRules || "<small>No custom row predicates were extracted from this instruction.</small>"}
  <h4>Missing values by column</h4>${missingFields || "<small>Run a plan to infer column types and configure missing-value strategies.</small>"}
  <p>Mean and median apply only to numeric columns. Outliers, malformed dates and invalid phones are held for review. Natural-language row filters are compiled to typed rules.</p>
  <p>Manual rules override the instruction. Ollama receives only your instruction and aggregate column statistics.</p>
