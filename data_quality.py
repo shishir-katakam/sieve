@@ -275,7 +275,11 @@ def infer_types(headers, rows):
     for idx, h in enumerate(headers):
         vals = [r[idx].strip() for r in rows if idx < len(r) and r[idx].strip()]
         key = re.sub(r"[^a-z0-9]+", "_", h.casefold()).strip("_")
-        if re.search(r"e.?mail", key) or (vals and sum(bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v)) for v in vals) / len(vals) >= .8):
+        email_header = bool(re.fullmatch(
+            r"(?:(?:primary|secondary|work|business|personal|contact|customer|user|home|billing|alternate)_)?e_?mail(?:_address|_id)?(?:_?\d+)?",
+            key,
+        ))
+        if email_header or (vals and sum(bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v)) for v in vals) / len(vals) >= .8):
             kind = "email"
         elif re.search(r"phone|mobile|contact_no|telephone", key):
             kind = "phone"
