@@ -17,6 +17,9 @@ let flagged = new Map(),
 let raw = example,
   name = "contacts.csv",
   delimiter = ",",
+  inputFormat = "csv",
+  uploadedBytes = 0,
+  qualityOptions = { map_schema: true, date_order: "dmy", fuzzy_threshold: 0.86, missing: {}, mask_pii: false },
   engine = "minilm",
   policy = null,
   runs = [],
@@ -40,7 +43,17 @@ const steps = {
 const bytes = (text) => new TextEncoder().encode(text).length;
 function updateFile() {
   $("filename").textContent = name;
-  $("bytes").textContent = bytes(raw).toLocaleString() + " bytes · UTF-8";
+  $("bytes").textContent = (uploadedBytes || bytes(raw)).toLocaleString() + " bytes · " + inputFormat.toUpperCase();
+}
+function downloadBase64(filename, encoded, type) {
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([bytes], { type }));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function clearSearch() {
   clearTimeout(searchTimer);
@@ -135,10 +148,10 @@ function fixField(id, original, held) {
       const previous = plan.ref;
       const column = Number(sel.value),
         value = field.value;
-      const res = await api("amend", { raw, delimiter, ref: previous, record: id, column, value });
+      const res = await api("amend", { raw, delimiter, format: inputFormat, quality_options: qualityOptions, ref: previous, record: id, column, value });
       if (plan?.ref !== previous) return;
       if (field.isConnected) dialog.close();
-      replace(res.raw, name, delimiter);
+      replace(res.raw, name, delimiter, "csv", bytes(res.raw));
       await propose();
       if (!plan) return;
       page = Math.floor((id - 2) / 8);
@@ -276,14 +289,23 @@ function draw() {
   }
   if (report) {
     $("actions").innerHTML =
-      btn("clean", "Download accepted", "download", "primary") +
-      btn("held", "Download held", "file-warning") +
+      btn("clean", "Download accepted CSV", "download", "primary") +
+      btn("xlsx", "Export Excel workbook", "file-spreadsheet") +
+      btn("jsonExport", "Export JSON", "braces") +
+      btn("sqlExport", "Export SQL inserts", "database") +
+      btn("pdfExport", "Download quality report PDF", "file-text") +
+      btn("held", "Download held rows", "file-warning") +
       btn("audit", "Save audit record", "receipt-text", "") +
-      `<small>Verified in ${report.audit.ms} ms · SHA-256 ${report.fingerprint.slice(0, 10)}…</small>`;
+      `<small>Verified in ${report.audit.ms} ms · SHA-256 ${report.fingerprint.slice(0, 10)}…</small>` +
+      (report.quality?.summary?.pii_masked ? "<small>PII was masked in all accepted-data exports.</small>" : "");
     $("clean").onclick = () => download("accepted.csv", report.clean, "text/csv");
     $("held").onclick = () => download("held.csv", report.rejects, "text/csv");
+    $("xlsx").onclick = () => downloadBase64("accepted.xlsx", report.exports.xlsx, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    $("jsonExport").onclick = () => download("accepted.json", report.exports.json, "application/json");
+    $("sqlExport").onclick = () => download("accepted.sql", report.exports.sql, "text/plain");
+    $("pdfExport").onclick = () => downloadBase64("data-quality-report.pdf", report.exports.report_pdf, "application/pdf");
     $("audit").onclick = () =>
-      download("audit.json", JSON.stringify(report.audit, null, 2), "application/json");
+      download("audit.json", JSON.stringify({ ...report.audit, quality: report.quality }, null, 2), "application/json");
   } else {
     $("actions").innerHTML =
       btn("approve", "Approve & run", "play", "primary") +
@@ -291,7 +313,7 @@ function draw() {
     $("approve").onclick = () =>
       task(async () => {
         const v = version;
-        const j = await api("approve", { raw, delimiter, ref: plan.ref });
+        const j = await api("approve", { raw, delimiter, format: inputFormat, quality_options: qualityOptions, ref: plan.ref });
         if (v !== version) return;
         report = j;
         plan.sample = [];
@@ -309,7 +331,7 @@ async function propose(autoDefault = false) {
   const v = version;
   $("model").textContent = "Profiling…";
   try {
-    const p = await api("plan", { raw, delimiter, goal: $("goal").value, engine, policy });
+    const p = await api("plan", { raw, delimiter, format: inputFormat, quality_options: qualityOptions, goal: $("goal").value, engine, policy });
     if (v !== version) return;
     plan = p;
     clearSearch();
@@ -346,36 +368,65 @@ async function propose(autoDefault = false) {
     throw e;
   }
 }
-function replace(text, filename, delim) {
-  if (!text || bytes(text) > 500000) throw Error("Choose a nonempty CSV up to 500,000 bytes.");
+function replace(text, filename, delim, fmt = "csv", originalBytes = 0) {
+  if (!text || bytes(text) > 1000000) throw Error("Choose a nonempty file up to the encoded upload limit.");
   raw = text;
   name = filename;
   delimiter = delim;
+  inputFormat = fmt;
+  uploadedBytes = originalBytes || bytes(text);
   invalidate();
 }
 async function load(f) {
   if (!f) return;
   if (f.size > 500000) throw Error("Maximum file size is 500,000 bytes.");
+  const lower = f.name.toLowerCase();
+  const fmt = lower.endsWith(".xlsx") ? "xlsx" : lower.endsWith(".json") ? "json" : "csv";
   let decoded;
-  try {
-    decoded = new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer());
-  } catch {
-    throw Error("This file could not be read as UTF-8. Save it as UTF-8 CSV and retry.");
+  if (fmt === "xlsx") {
+    const data = new Uint8Array(await f.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < data.length; i += 0x8000)
+      binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
+    decoded = btoa(binary);
+  } else {
+    try {
+      decoded = new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer()).replace(/^\uFEFF/, "");
+    } catch {
+      throw Error("This file could not be read as UTF-8.");
+    }
   }
-
-  replace(decoded, f.name, f.name.toLowerCase().endsWith(".tsv") ? "\t" : ",");
+  replace(decoded, f.name, lower.endsWith(".tsv") ? "\t" : ",", fmt, f.size);
   await propose(!policy && engine === "minilm" && $("goal").value === $("goal").defaultValue);
 }
 function settings() {
+  const inferred = plan?.quality?.types || {};
+  const missingFields = Object.keys(inferred).map((h) =>
+    `<label>${esc(h)} <small>(${esc(inferred[h])})</small><select data-missing="${esc(h)}"><option value="leave">Leave blank</option><option value="review">Hold for review</option><option value="mean">Fill with mean</option><option value="median">Fill with median</option><option value="mode">Fill with mode</option><option value="unknown">Fill with Unknown</option></select></label>`
+  ).join("");
   modal(
     "Agent settings",
     `<label>Planner<select id="engine"><option value="minilm">MiniLM · local inference</option>${ollama ? '<option value="ollama">Ollama · configured server</option>' : ""}<option value="manual">Choose rules manually</option></select></label>
  <label>Cleaning policy<select id="strategy"><option value="strict">Strict · require every field</option><option value="contacts">Contacts · validate and normalize emails</option><option value="preserve">Preserve · allow missing values</option><option value="minimal">Minimal · trim and check width</option></select></label>
- <label>Deduplication<select id="dedup"><option value="full">Exact rows</option><option value="email">Email addresses</option><option value="none">Keep duplicates</option></select></label><p>Manual rules override the instruction. Ollama receives only your instruction and aggregate column statistics.</p>${btn("apply", "Apply and replan", "check", "primary")}`,
+ <label>Deduplication<select id="dedup"><option value="full">Exact rows</option><option value="email">Email addresses</option><option value="none">Keep duplicates</option></select></label>
+ <hr><h3>Data quality</h3>
+ <label><input id="mapSchema" type="checkbox"> Standardize column names (E-Mail ID → email)</label>
+ <label>Date interpretation<select id="dateOrder"><option value="dmy">Day / month / year</option><option value="mdy">Month / day / year</option></select></label>
+ <label><input id="maskPii" type="checkbox"> Mask Aadhaar, PAN, phone and email in exports</label>
+ <h4>Missing values by column</h4>${missingFields || "<small>Run a plan to infer column types and configure missing-value strategies.</small>"}
+ <p>Mean and median apply only to numeric columns. Outliers, malformed dates and invalid phones are held for review. Natural-language row filters are compiled to typed rules.</p>
+ <p>Manual rules override the instruction. Ollama receives only your instruction and aggregate column statistics.</p>
+ ${btn("apply", "Apply and replan", "check", "primary")}`,
   );
   $("engine").value = policy ? "manual" : engine;
   $("strategy").value = plan?.policy.strategy || "strict";
   $("dedup").value = plan?.policy.dedup || "full";
+  $("mapSchema").checked = qualityOptions.map_schema !== false;
+  $("dateOrder").value = qualityOptions.date_order || "dmy";
+  $("maskPii").checked = !!qualityOptions.mask_pii;
+  document.querySelectorAll("[data-missing]").forEach((el) => {
+    el.value = qualityOptions.missing?.[el.dataset.missing] || "leave";
+  });
   $("engine").onchange = () => {
     $("strategy").disabled = $("dedup").disabled = $("engine").value !== "manual";
   };
@@ -388,6 +439,13 @@ function settings() {
         policy = { strategy: $("strategy").value, dedup: $("dedup").value };
         engine = "minilm";
       }
+      qualityOptions = {
+        ...qualityOptions,
+        map_schema: $("mapSchema").checked,
+        date_order: $("dateOrder").value,
+        mask_pii: $("maskPii").checked,
+        missing: Object.fromEntries([...document.querySelectorAll("[data-missing]")].map(el => [el.dataset.missing, el.value])),
+      };
       $("goal").disabled = !!policy;
       dialog.close();
       invalidate();
