@@ -23,6 +23,9 @@ def exercise(p):
     def text(id, s):
         expect(p.locator("#" + id)).to_contain_text(s)
 
+    def idle():
+        p.wait_for_function("document.body.dataset.busy !== 'true'")
+
     p.wait_for_selector("#approve")
     text("report", "Deduplicate by email")
     c('[aria-label="Inspect row 2"]')
@@ -74,7 +77,9 @@ def exercise(p):
     text("report", "Keep the first")
     c("#approve")
     p.wait_for_selector("#clean")
+    idle()
     text("table", "apple")
+    idle()
     c("#sample")
     text("filename", "contacts.csv")
     p.wait_for_selector("#approve")
