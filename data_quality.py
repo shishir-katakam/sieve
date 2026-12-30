@@ -6,6 +6,7 @@ only accepts a small, explicitly typed rule language.
 import base64
 import csv
 import datetime as dt
+import _strptime  # preload datetime.strptime's lazy parser before worker seccomp
 import io
 import json
 import math
