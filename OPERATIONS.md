@@ -83,7 +83,7 @@ Interactive plans do not persist raw files. Weekly uploads are different by desi
 
 The import worker accepts CSV, TSV, JSON and macro-free XLSX input. Excel import reads the first worksheet and does not evaluate workbook formulas. The default import limit is 500 KB, 10,000 data rows, 50 header columns and 8,192 characters per cell. The API's JSON body limit is higher to allow encoded Excel uploads.
 
-Approved accepted-data exports include CSV, XLSX, JSON and SQL INSERT text; the held-row export remains CSV. The PDF report contains completeness, invalid and duplicate counts and before/after summaries. SQL output is generated text and is never executed. PII masking is an export-time transformation; the browser preview may still display original source values.
+Approved accepted-data exports include CSV, XLSX, JSON and SQL INSERT text; the held-row export remains CSV. The PDF report contains completeness, invalid, duplicate and outlier counts with vector before/after charts. SQL output is generated text and is never executed. PII masking is an export-time transformation; the browser preview may still display original source values.
 
 ## Local evaluation
 
