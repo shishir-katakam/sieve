@@ -300,9 +300,17 @@ def execute_quality(header, rows, program, options, preview=False):
         base_profile["header"] = new_header
         base_profile["emails"] = email_indices(new_header)
         base_profile["quality"] = metadata
-        base_profile["completeness"] = (
-            round(100 * sum(bool(str(v).strip()) for r in original_rows.values() for v in r)
-                  / max(1, len(original_rows) * len(original_header)), 2)
+        valid_original_rows = [
+            row for row in original_rows.values()
+            if len(row) == len(original_header)
+        ]
+        base_profile["completeness"] = round(
+            100 * sum(
+                bool(str(value).strip())
+                for row in valid_original_rows
+                for value in row
+            ) / max(1, len(valid_original_rows) * len(original_header)),
+            2,
         )
         core["profile"] = base_profile
         core["review"] = dict(
