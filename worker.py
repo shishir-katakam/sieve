@@ -8,6 +8,7 @@ import re
 import resource
 import sys
 
+from data_quality import normalize_input
 from isolation import restrict
 
 resource.setrlimit(resource.RLIMIT_CPU, (3, 3))
@@ -266,16 +267,117 @@ def execute(header, raw, program, preview=False):
     )
 
 
+
+def execute_quality(header, rows, program, options, preview=False):
+    from data_quality import (
+        apply_dataset, profile, build_xlsx, build_sql, build_report_pdf,
+        mask_value, _csv_text
+    )
+    original_header = list(header)
+    original_rows = {i: tuple(r) for i, r in rows.items()}
+    base_profile = profile(original_header, original_rows)
+    new_header, prepared, advanced_held, quality_trace, metadata = apply_dataset(
+        original_header, original_rows, options
+    )
+    core = execute(new_header, prepared, program, preview=preview)
+    if preview:
+        core_held = dict(core["review"]["held"])
+        all_held = dict(advanced_held)
+        all_held.update(core_held)
+        changed_after_core = {i: list(r) for i, r in core["review"]["changes"]}
+        combined_changes = []
+        for rid, row in prepared.items():
+            if rid in core_held:
+                continue
+            final = changed_after_core.get(rid, list(row))
+            original = list(original_rows[rid])
+            if final != original:
+                combined_changes.append([rid, final])
+        core["kept"] = len(prepared) - len(core_held)
+        core["held"] = len(all_held)
+        core["changed"] = len(combined_changes)
+        core["trace"] = quality_trace + core["trace"]
+        base_profile["header"] = new_header
+        base_profile["quality"] = metadata
+        base_profile["completeness"] = (
+            round(100 * sum(bool(str(v).strip()) for r in original_rows.values() for v in r)
+                  / max(1, len(original_rows) * len(original_header)), 2)
+        )
+        core["profile"] = base_profile
+        core["review"] = dict(
+            held=[[i, reason] for i, reason in sorted(all_held.items())],
+            changes=combined_changes,
+        )
+        core["quality"] = metadata
+        return core
+
+    all_held = dict(advanced_held)
+    all_held.update({item[0]: item[1] for item in core["rejected"]})
+    final_rows = [item[2:] for item in core["accepted"]]
+    ids = [item[0] for item in core["accepted"]]
+    invalid = sum(1 for reason in all_held.values() if str(reason).startswith("Invalid"))
+    duplicates = sum(1 for reason in all_held.values() if "duplicate" in str(reason).casefold())
+    core["held"] = len(all_held)
+    core["kept"] = len(final_rows)
+    core["trace"] = quality_trace + core["trace"]
+    core["rejects"] = _csv_text(
+        ["record", "reason", "original_json"],
+        ([rid, reason, json.dumps(original_rows[rid], ensure_ascii=False)]
+         for rid, reason in sorted(all_held.items())),
+    )
+    core["rejected"] = [
+        [rid, reason, *original_rows[rid]]
+        for rid, reason in sorted(all_held.items())
+    ]
+    pii = bool(options.get("mask_pii", False))
+    export_rows = (
+        [[mask_value(v, new_header[i]) for i, v in enumerate(row)] for row in final_rows]
+        if pii else final_rows
+    )
+    core["clean"] = _csv_text(new_header, export_rows)
+    core["exports"] = dict(
+        xlsx=build_xlsx(new_header, export_rows),
+        json=json.dumps(
+            [dict(zip(new_header, row)) for row in export_rows],
+            ensure_ascii=False, indent=2,
+        ),
+        sql=build_sql(new_header, export_rows),
+        report_pdf=build_report_pdf(dict(
+            total=len(original_rows), kept=len(final_rows), held=len(all_held),
+            invalid=invalid, duplicates=duplicates,
+            completeness=base_profile.get("completeness", 0),
+        )),
+    )
+    core["quality"] = dict(
+        **metadata,
+        summary=dict(
+            total=len(original_rows), kept=len(final_rows), held=len(all_held),
+            invalid=invalid, duplicates=duplicates,
+            completeness=base_profile.get("completeness", 0), pii_masked=pii,
+        ),
+    )
+    return core
+
+
 restrict()
 try:
     data = json.loads(sys.stdin.buffer.read())
-    header, rows = parse(data["raw"], data["delimiter"])
+    normalized, delimiter = normalize_input(
+        data["raw"], data.get("format", "csv"), data.get("delimiter", ",")
+    )
+    header, rows = parse(normalized, delimiter)
     if "edit" in data:
         result = correct_cell(
-            data["raw"], data["delimiter"], header, rows, data["edit"]
+            normalized, delimiter, header, rows, data["edit"]
         )
     elif "program" in data:
-        result = execute(header, rows, data["program"], data.get("preview", False))
+        if data.get("quality_options"):
+            result = execute_quality(
+                header, rows, data["program"], data["quality_options"],
+                data.get("preview", False)
+            )
+        else:
+            result = execute(header, rows, data["program"], data.get("preview", False))
     else:
         result = profile(header, rows)
     sys.stdout.buffer.write(
