@@ -310,11 +310,12 @@ def _levenshtein_ratio(a, b):
 
 def apply_dataset(headers, source_rows, options=None):
     options = options or {}
+    original_headers = list(headers)
     headers = list(headers)
     rows = {i: tuple(r) for i, r in source_rows.items()}
     if options.get("map_schema", True):
-        new_headers = map_headers(headers)
-        headers = new_headers
+        headers = map_headers(headers)
+    schema_mapping = dict(zip(original_headers, headers))
     types = infer_types(headers, list(rows.values()))
     typed_rules = options.get("typed_rules") or []
     # Validate every externally supplied rule against the same closed schema.
@@ -369,7 +370,11 @@ def apply_dataset(headers, source_rows, options=None):
     changes = 0
     seen_phone = {}
     for row_id, original in list(rows.items()):
-        values = list(original) + [""] * max(0, len(headers) - len(original))
+        if len(original) != len(headers):
+            held[row_id] = "Column count"
+            del rows[row_id]
+            continue
+        values = list(original)
         reason = None
         for i, h in enumerate(headers):
             val = values[i].strip()
@@ -392,6 +397,16 @@ def apply_dataset(headers, source_rows, options=None):
                 parsed = _number(val)
                 if parsed is None:
                     reason = "Invalid numeric value: " + h
+                    break
+                number = float(parsed[0])
+                if h.casefold() in ("age", "person_age") and (number < 0 or number > 120):
+                    reason = "Outlier: " + h
+                    break
+                if re.search(r"salary|wage|income", h, re.I) and number < 0:
+                    reason = "Outlier: " + h
+                    break
+                if re.search(r"marks|score|percentage|percent", h, re.I) and number > 100:
+                    reason = "Outlier: " + h
                     break
                 values[i] = parsed[0]
             elif val and (h.casefold() in ("name", "first_name", "last_name", "city", "state", "country")):
@@ -446,15 +461,12 @@ def apply_dataset(headers, source_rows, options=None):
             phone = values[phone_idx]
             name = re.sub(r"[^a-z]", "", values[name_idx].casefold())
             if phone and name:
-                prior = seen_phone.get(phone)
-                if prior:
-                    prior_name, prior_id = prior
-                    if _levenshtein_ratio(name, prior_name) >= float(options.get("fuzzy_threshold", .86)):
-                        held[row_id] = "Fuzzy duplicate (same phone)"
-                        del rows[row_id]
-                        continue
-                else:
-                    seen_phone[phone] = (name, row_id)
+                prior = seen_phone.get(phone, [])
+                if any(_levenshtein_ratio(name, prior_name) >= float(options.get("fuzzy_threshold", .86)) for prior_name, _ in prior):
+                    held[row_id] = "Fuzzy duplicate (same phone)"
+                    del rows[row_id]
+                    continue
+                seen_phone.setdefault(phone, []).append((name, row_id))
         current = tuple(values[:len(headers)])
         if current != original:
             changes += 1
@@ -467,7 +479,7 @@ def apply_dataset(headers, source_rows, options=None):
         {"tool": "missing_values", "affected": sum(1 for v in held.values() if v.startswith("Missing value"))},
         {"tool": "typed_rules", "affected": sum(1 for v in held.values() if v.startswith("Matched rule"))},
     ]
-    return headers, rows, held, trace, {"types": types, "schema_mapping": dict(zip(list(source_rows and headers or headers), headers)), "typed_rules": typed_rules}
+    return headers, rows, held, trace, {"types": types, "schema_mapping": schema_mapping, "typed_rules": typed_rules}
 
 def mask_value(value, column=""):
     s = str(value)
@@ -577,16 +589,16 @@ def build_report_pdf(summary):
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-        "<< /Length %d >>\\nstream\\n%s\\nendstream" % (len(stream.encode("cp1252")), stream),
+        "<< /Length %d >>\nstream\n%s\nendstream" % (len(stream.encode("cp1252")), stream),
     ]
-    pdf = bytearray(b"%PDF-1.4\\n")
+    pdf = bytearray(b"%PDF-1.4\n")
     offsets = [0]
     for i, obj in enumerate(objects, 1):
         offsets.append(len(pdf))
-        pdf.extend(("%d 0 obj\\n%s\\nendobj\\n" % (i, obj)).encode("cp1252"))
+        pdf.extend(("%d 0 obj\\n%s\nendobj\n" % (i, obj)).encode("cp1252"))
     xref = len(pdf)
-    pdf.extend(("xref\\n0 %d\\n0000000000 65535 f \\n" % (len(objects)+1)).encode())
+    pdf.extend(("xref\\n0 %d\n0000000000 65535 f \n" % (len(objects)+1)).encode())
     for off in offsets[1:]:
-        pdf.extend(("%010d 00000 n \\n" % off).encode())
-    pdf.extend(("trailer\\n<< /Size %d /Root 1 0 R >>\\nstartxref\\n%d\\n%%%%EOF" % (len(objects)+1, xref)).encode())
+        pdf.extend(("%010d 00000 n \n" % off).encode())
+    pdf.extend(("trailer\\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\\n%%%%EOF" % (len(objects)+1, xref)).encode())
     return base64.b64encode(bytes(pdf)).decode("ascii")
