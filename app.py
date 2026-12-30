@@ -241,7 +241,15 @@ def api(x: Input, a=Depends(user)):
     # original file. Its content is deliberately not stored in the database.
     with db() as c:
         plan = c.execute(
-            "select * from plans where id=? and (owner=? or ?='admin')",
+            """select * from plans
+               where id=? and (
+                 owner=? or (
+                   ?='admin' and exists (
+                     select 1 from accounts where accounts.id=plans.owner
+                       and accounts.expires is null
+                   )
+                 )
+               )""",
             (x.ref, uid, role),
         ).fetchone()
     check(
