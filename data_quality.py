@@ -281,7 +281,11 @@ def infer_types(headers, rows):
         ))
         if email_header or (vals and sum(bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v)) for v in vals) / len(vals) >= .8):
             kind = "email"
-        elif re.search(r"phone|mobile|contact_no|telephone", key):
+        elif re.search(r"phone|mobile|contact_no|telephone", key) or (
+            vals
+            and not re.search(r"age|marks|score|salary|amount|price|count|quantity|year", key)
+            and sum(_phone(v) is not None for v in vals) / len(vals) >= .8
+        ):
             kind = "phone"
         elif re.search(r"date|dob|birth", key):
             kind = "date"
@@ -340,17 +344,28 @@ def parse_typed_rules(goal, headers, types):
     return rules
 
 def _levenshtein_ratio(a, b):
+    """Normalized Damerau-Levenshtein similarity (adjacent swaps count once)."""
     if a == b:
         return 1.0
     if not a or not b:
         return 0.0
-    prev = list(range(len(b) + 1))
-    for i, ca in enumerate(a, 1):
-        cur = [i]
-        for j, cb in enumerate(b, 1):
-            cur.append(min(cur[-1] + 1, prev[j] + 1, prev[j - 1] + (ca != cb)))
-        prev = cur
-    return 1.0 - prev[-1] / max(len(a), len(b))
+    n, m = len(a), len(b)
+    matrix = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        matrix[i][0] = i
+    for j in range(m + 1):
+        matrix[0][j] = j
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            matrix[i][j] = min(
+                matrix[i - 1][j] + 1,
+                matrix[i][j - 1] + 1,
+                matrix[i - 1][j - 1] + cost,
+            )
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                matrix[i][j] = min(matrix[i][j], matrix[i - 2][j - 2] + 1)
+    return 1.0 - matrix[n][m] / max(n, m)
 
 def apply_dataset(headers, source_rows, options=None):
     options = options or {}
