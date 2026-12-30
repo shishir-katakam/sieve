@@ -123,7 +123,7 @@ class DataQualityTests(unittest.TestCase):
         encoded = base64.b64encode(archive.getvalue()).decode("ascii")
         csv_text, delimiter = normalize_input(encoded, "xlsx")
         self.assertEqual(delimiter, ",")
-        self.assertEqual(csv_text, "Date\\n2026-01-12\\n")
+        self.assertEqual(csv_text, "Date\n2026-01-12\n")
 
     def test_negative_currency_symbol_order_is_parsed(self):
         from data_quality import _number
