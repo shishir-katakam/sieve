@@ -29,6 +29,21 @@ create table if not exists versions(
 );
 create index if not exists run_history on runs(owner,created);
 create index if not exists version_history on versions(owner,created);
+create table if not exists schedules(
+ id text primary key, owner integer not null references accounts on delete cascade,
+ created integer not null, name text not null, goal text not null,
+ policy text not null, quality_options text not null,
+ next_run integer not null, enabled integer not null default 1, last_run integer
+);
+create table if not exists scheduled_files(
+ id text primary key, schedule_id text not null references schedules on delete cascade,
+ uploaded_by integer not null references accounts on delete cascade,
+ filename text not null, format text not null, delimiter text not null,
+ raw text not null, created integer not null,
+ state text not null default 'queued', report text not null default '{}'
+);
+create index if not exists schedules_due on schedules(enabled,next_run);
+create index if not exists scheduled_queue on scheduled_files(schedule_id,state,created);
 """)
 with db(True) as c:
     columns = {row["name"] for row in c.execute("pragma table_info(plans)")}
@@ -45,7 +60,7 @@ workers = threading.BoundedSemaphore(3)
 
 
 class Input(Data):
-    action: Literal["list", "plan", "approve", "amend", "pending", "versions", "rollback"]
+    action: Literal["list", "plan", "approve", "amend", "pending", "versions", "rollback", "schedules", "schedule", "delete_schedule", "scheduled_upload", "schedule_files"]
     raw: str = Field("", max_length=1000000)
     goal: str = Field("", max_length=300)
     delimiter: Literal[",", ";", "\t"] = ","
@@ -57,6 +72,10 @@ class Input(Data):
     record: int = Field(0, ge=0, le=10001)
     column: int = Field(0, ge=0, le=49)
     value: str = Field("", max_length=8192)
+    schedule_id: str = Field("", max_length=48)
+    schedule_name: str = Field("", max_length=80)
+    filename: str = Field("upload.csv", max_length=128)
+    store_ack: bool = False
 
 
 def sandbox(x, program=None, *, preview=False):
@@ -179,6 +198,82 @@ def api(x: Input, a=Depends(user)):
             id=new_id, filename=row["filename"], clean=row["content"],
             summary=summary,
         )
+
+
+    if x.action == "schedules":
+        with db() as c:
+            rows = c.execute(
+                """select schedules.id,schedules.name,schedules.goal,schedules.policy,
+                          schedules.next_run,schedules.enabled,schedules.last_run,
+                          accounts.name as owner,
+                          (select count(*) from scheduled_files
+                           where schedule_id=schedules.id and state='queued') as queued
+                   from schedules join accounts on accounts.id=schedules.owner
+                   where schedules.enabled=1 order by schedules.created desc limit 100"""
+            ).fetchall()
+        return dict(schedules=[
+            dict(id=r["id"], name=r["name"], goal=r["goal"],
+                 policy=json.loads(r["policy"]), next_run=r["next_run"],
+                 last_run=r["last_run"], owner=r["owner"], queued=r["queued"])
+            for r in rows
+        ])
+
+    if x.action == "schedule_files":
+        with db() as c:
+            rows = c.execute(
+                "select id,schedule_id,filename,created,state,report from scheduled_files where uploaded_by=? order by created desc limit 50",
+                (uid,),
+            ).fetchall()
+        return dict(files=[
+            dict(id=r["id"], schedule_id=r["schedule_id"], filename=r["filename"],
+                 created=r["created"], state=r["state"], report=json.loads(r["report"]))
+            for r in rows
+        ])
+
+    if x.action == "schedule":
+        check(role == "admin", "Only administrators can create weekly cleaning policies.", 403)
+        check(x.schedule_name.strip(), "Give the weekly policy a name.")
+        check(x.goal.strip(), "Add a cleaning instruction before creating a schedule.")
+        policy = x.policy or suggest(x.goal, None, "minilm")
+        schedule_id = secrets.token_hex(12)
+        now = int(time.time())
+        with db(True) as c:
+            c.execute(
+                "insert into schedules values(?,?,?,?,?,?,?,?,?,?)",
+                (schedule_id, uid, now, x.schedule_name.strip(), x.goal,
+                 policy.model_dump_json(),
+                 json.dumps(x.quality_options, sort_keys=True),
+                 now + 7 * 24 * 60 * 60, 1, None),
+            )
+        return dict(id=schedule_id, next_run=now + 7 * 24 * 60 * 60)
+
+    if x.action == "delete_schedule":
+        check(role == "admin", "Only administrators can remove weekly policies.", 403)
+        with db(True) as c:
+            deleted = c.execute("delete from schedules where id=?", (x.schedule_id,)).rowcount
+        check(deleted, "Weekly policy not found.", 404)
+        return dict(deleted=True)
+
+    if x.action == "scheduled_upload":
+        check(x.store_ack, "Confirm temporary server storage before queueing this file.")
+        check(x.raw and len(x.raw.encode()) <= 1000000 and "\0" not in x.raw,
+              "Choose a nonempty file up to 1,000,000 encoded characters.")
+        with db() as c:
+            schedule = c.execute(
+                "select id from schedules where id=? and enabled=1", (x.schedule_id,)
+            ).fetchone()
+        check(schedule, "Weekly policy is missing or disabled.", 404)
+        # Validate the entire file through the normal bounded parser before storing it.
+        sandbox(x)
+        file_id = secrets.token_hex(12)
+        with db(True) as c:
+            c.execute(
+                "insert into scheduled_files values(?,?,?,?,?,?,?,?,?,'queued','{}')",
+                (file_id, x.schedule_id, uid, x.filename[:128], x.format,
+                 x.delimiter, x.raw, int(time.time())),
+            )
+        return dict(id=file_id, state="queued",
+                    message="File queued for the next weekly run. The original upload is stored until processing.")
 
     check(
         x.raw and len(x.raw.encode()) <= 1000000 and "\0" not in x.raw,
