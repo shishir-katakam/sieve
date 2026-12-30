@@ -487,8 +487,9 @@ def apply_dataset(headers, source_rows, options=None):
             continue
         for h, bounds in outlier_bounds.items():
             i = indices[h]
-            if values[i].strip():
-                num = float(values[i])
+            parsed = _number(values[i]) if values[i].strip() else None
+            if parsed is not None:
+                num = float(parsed[0])
                 if num < bounds[0] or num > bounds[1]:
                     reason = "Outlier: " + h
                     break
@@ -501,8 +502,12 @@ def apply_dataset(headers, source_rows, options=None):
             if rule["op"] == "eq":
                 matched = value.casefold() == str(rule["value"]).casefold()
             elif value:
-                num = float(value)
-                matched = num < float(rule["value"]) if rule["op"] == "lt" else num > float(rule["value"])
+                parsed = _number(value)
+                if parsed is None:
+                    matched = False
+                else:
+                    num = float(parsed[0])
+                    matched = num < float(rule["value"]) if rule["op"] == "lt" else num > float(rule["value"])
             else:
                 matched = False
             if matched:
