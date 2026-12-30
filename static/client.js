@@ -483,7 +483,7 @@ async function showPendingReviews() {
   modal(
     "Pending administrator reviews",
     list.length ? list.map((p, i) =>
-      \`<div class="between"><div><strong>\${esc(p.owner)} · \${esc(p.format.toUpperCase())}</strong><p>\${esc(p.policy.strategy)} · \${esc(p.policy.dedup)} · expires \${new Date(p.expires * 1000).toLocaleTimeString()}</p><small>\${esc(p.goal)}</small></div><button data-pending="\${i}" class="outline">Review file</button></div>\`
+      `<div class="between"><div><strong>${esc(p.owner)} · ${esc(p.format.toUpperCase())}</strong><p>${esc(p.policy.strategy)} · ${esc(p.policy.dedup)} · expires ${new Date(p.expires * 1000).toLocaleTimeString()}</p><small>${esc(p.goal)}</small></div><button data-pending="${i}" class="outline">Review file</button></div>`
     ).join("") : "<p>No pending approvals.</p>",
     true
   );
@@ -502,7 +502,7 @@ async function showVersions() {
   modal(
     "Cleaned dataset versions",
     versions.length ? versions.map((v, i) =>
-      \`<div class="between"><div><strong>\${esc(v.filename)}</strong><p>\${new Date(v.created * 1000).toLocaleString()}</p><small>\${v.summary.kept ?? "—"} accepted · \${v.summary.held ?? "—"} held</small></div><button data-version="\${esc(v.id)}" class="outline">Rollback</button></div>\`
+      `<div class="between"><div><strong>${esc(v.filename)}</strong><p>${new Date(v.created * 1000).toLocaleString()}</p><small>${v.summary.kept ?? "—"} accepted · ${v.summary.held ?? "—"} held</small></div><button data-version="${esc(v.id)}" class="outline">Rollback</button></div>`
     ).join("") : "<p>Approved datasets are saved here. Rollback downloads a prior accepted CSV as a new copy.</p>",
     true
   );
