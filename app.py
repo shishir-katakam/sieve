@@ -26,9 +26,11 @@ workers = threading.BoundedSemaphore(3)
 
 class Input(Data):
     action: Literal["list", "plan", "approve", "amend"]
-    raw: str = Field("", max_length=500000)
+    raw: str = Field("", max_length=1000000)
     goal: str = Field("", max_length=300)
     delimiter: Literal[",", ";", "\t"] = ","
+    format: Literal["csv", "json", "xlsx"] = "csv"
+    quality_options: dict = Field(default_factory=dict)
     engine: Literal["minilm", "ollama"] = "minilm"
     policy: Policy | None = None
     ref: str = Field("", max_length=48)
@@ -40,7 +42,13 @@ class Input(Data):
 def sandbox(x, program=None, *, preview=False):
     check(workers.acquire(False), "All workers are busy.", 503)
     try:
-        payload = dict(raw=x.raw, delimiter=x.delimiter, preview=preview)
+        payload = dict(
+            raw=x.raw, delimiter=x.delimiter, format=x.format, preview=preview
+        )
+        if program:
+            options = dict(x.quality_options)
+            options.setdefault("parse_goal", x.goal)
+            payload["quality_options"] = options
         if x.action == "amend":
             payload["edit"] = [x.record, x.column, x.value]
         if program:
@@ -98,11 +106,12 @@ def api(x: Input, a=Depends(user)):
                 ollama=bool(os.getenv("OLLAMA_URL")) and not a["guest"],
             )
     check(
-        x.raw and len(x.raw.encode()) <= 500000 and "\0" not in x.raw,
-        "Choose a nonempty UTF-8 file up to 500,000 bytes.",
+        x.raw and len(x.raw.encode()) <= 1000000 and "\0" not in x.raw,
+        "Choose a nonempty file up to 1,000,000 encoded characters.",
     )
     start = time.monotonic()
-    h = digest(x.delimiter + x.raw)
+    options_digest = json.dumps(x.quality_options, sort_keys=True, separators=(",", ":"))
+    h = digest(x.format + "\0" + x.delimiter + "\0" + options_digest + "\0" + x.raw)
     if x.action == "plan":
         check(x.engine == "minilm" or not a["guest"], "Demo uses the local model.", 403)
         # Only a remote structured planner requires aggregate statistics up front.
