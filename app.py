@@ -111,7 +111,7 @@ def api(x: Input, a=Depends(user)):
     )
     start = time.monotonic()
     options_digest = json.dumps(x.quality_options, sort_keys=True, separators=(",", ":"))
-    h = digest(x.format + "\0" + x.delimiter + "\0" + options_digest + "\0" + x.raw)
+    h = digest(x.format + "\0" + x.delimiter + "\0" + x.goal + "\0" + options_digest + "\0" + x.raw)
     if x.action == "plan":
         check(x.engine == "minilm" or not a["guest"], "Demo uses the local model.", 403)
         # Only a remote structured planner requires aggregate statistics up front.
