@@ -16,16 +16,36 @@ from pydantic import Field
 
 with db() as c:
     c.executescript("""
-create table if not exists plans(id text primary key,owner integer not null references accounts on delete cascade,expires integer,hash text,program text,fp text,policy text);
+create table if not exists plans(
+ id text primary key, owner integer not null references accounts on delete cascade,
+ expires integer, hash text, program text, fp text, policy text,
+ goal text not null default '', format text not null default 'csv',
+ delimiter text not null default ',', quality_options text not null default '{}'
+);
 create table if not exists runs(id text primary key,owner integer not null references accounts on delete cascade,created integer,report text);
+create table if not exists versions(
+ id text primary key, owner integer not null references accounts on delete cascade,
+ created integer not null, filename text not null, content text not null, summary text not null
+);
 create index if not exists run_history on runs(owner,created);
+create index if not exists version_history on versions(owner,created);
 """)
+with db(True) as c:
+    columns = {row["name"] for row in c.execute("pragma table_info(plans)")}
+    for name, definition in (
+        ("goal", "text not null default ''"),
+        ("format", "text not null default 'csv'"),
+        ("delimiter", "text not null default ','"),
+        ("quality_options", "text not null default '{}'"),
+    ):
+        if name not in columns:
+            c.execute(f"alter table plans add column {name} {definition}")
 app.state.seed = lambda c, uid: None
 workers = threading.BoundedSemaphore(3)
 
 
 class Input(Data):
-    action: Literal["list", "plan", "approve", "amend"]
+    action: Literal["list", "plan", "approve", "amend", "pending", "versions", "rollback"]
     raw: str = Field("", max_length=1000000)
     goal: str = Field("", max_length=300)
     delimiter: Literal[",", ";", "\t"] = ","
@@ -99,22 +119,77 @@ def consume_plan(c, uid, ref):
 @app.post("/api")
 def api(x: Input, a=Depends(user)):
     uid = a["id"]
+    role = a.get("role", "member")
+
     if x.action == "list":
         with db() as c:
             return dict(
                 runs=history(c, uid),
                 ollama=bool(os.getenv("OLLAMA_URL")) and not a["guest"],
+                role=role,
             )
+
+    if x.action == "pending":
+        check(role == "admin", "Only administrators can review pending plans.", 403)
+        with db() as c:
+            rows = c.execute(
+                """select plans.id,plans.owner,accounts.name as owner_name,
+                          plans.expires,plans.policy,plans.goal,plans.format,
+                          plans.delimiter,plans.quality_options
+                   from plans join accounts on accounts.id=plans.owner
+                   where plans.expires>=? order by plans.rowid asc limit 100""",
+                (time.time(),),
+            ).fetchall()
+        return dict(pending=[
+            dict(
+                ref=r["id"], owner=r["owner_name"], expires=r["expires"],
+                policy=json.loads(r["policy"]), goal=r["goal"], format=r["format"],
+                delimiter=r["delimiter"],
+                quality_options=json.loads(r["quality_options"]),
+            ) for r in rows
+        ])
+
+    if x.action == "versions":
+        with db() as c:
+            rows = c.execute(
+                "select id,created,filename,summary from versions where owner=? order by created desc limit 50",
+                (uid,),
+            ).fetchall()
+        return dict(versions=[
+            dict(id=r["id"], created=r["created"], filename=r["filename"],
+                 summary=json.loads(r["summary"])) for r in rows
+        ])
+
+    if x.action == "rollback":
+        with db(True) as c:
+            row = c.execute(
+                "select * from versions where id=? and owner=?", (x.ref, uid)
+            ).fetchone()
+            check(row, "Version not found in this workspace.", 404)
+            summary = json.loads(row["summary"])
+            new_id = secrets.token_hex(12)
+            summary["rollback_from"] = x.ref
+            summary["rollback_at"] = int(time.time())
+            c.execute(
+                "insert into versions values(?,?,?,?,?,?)",
+                (new_id, uid, int(time.time()), "rollback-" + row["filename"],
+                 row["content"], json.dumps(summary)),
+            )
+        return dict(
+            id=new_id, filename=row["filename"], clean=row["content"],
+            summary=summary,
+        )
+
     check(
         x.raw and len(x.raw.encode()) <= 1000000 and "\0" not in x.raw,
         "Choose a nonempty file up to 1,000,000 encoded characters.",
     )
     start = time.monotonic()
-    options_digest = json.dumps(x.quality_options, sort_keys=True, separators=(",", ":"))
-    h = digest(x.format + "\0" + x.delimiter + "\0" + x.goal + "\0" + options_digest + "\0" + x.raw)
+
     if x.action == "plan":
         check(x.engine == "minilm" or not a["guest"], "Demo uses the local model.", 403)
-        # Only a remote structured planner requires aggregate statistics up front.
+        options_digest = json.dumps(x.quality_options, sort_keys=True, separators=(",", ":"))
+        h = digest(x.format + "\0" + x.delimiter + "\0" + options_digest + "\0" + x.raw)
         stats = sandbox(x) if x.engine == "ollama" and not x.policy else None
         trace = {}
         policy = x.policy or suggest(x.goal, stats, x.engine, trace=trace)
@@ -127,19 +202,16 @@ def api(x: Input, a=Depends(user)):
         accepted = []
         for index, row in enumerate(profile["sample"], 2):
             if index not in held:
-                accepted.append(
-                    [
-                        index,
-                        "Updated" if index in changes else "Clean",
-                        *changes.get(index, row),
-                    ]
-                )
+                accepted.append([
+                    index, "Updated" if index in changes else "Clean",
+                    *changes.get(index, row),
+                ])
                 if len(accepted) == 8:
                     break
         rejected = [
-            [i, reason, *profile["sample"][i - 2]] for i, reason in review["held"][:8]
+            [i, reason, *profile["sample"][i - 2]]
+            for i, reason in review["held"][:8]
         ]
-
         rid = secrets.token_hex(16)
         with db(True) as c:
             c.execute("delete from plans where expires<?", (time.time(),))
@@ -148,71 +220,94 @@ def api(x: Input, a=Depends(user)):
                 (uid, uid),
             )
             c.execute(
-                "insert into plans values(?,?,?,?,?,?,?)",
+                """insert into plans
+                   (id,owner,expires,hash,program,fp,policy,goal,format,delimiter,quality_options)
+                   values(?,?,?,?,?,?,?,?,?,?,?)""",
                 (
-                    rid,
-                    uid,
-                    int(time.time()) + 600,
-                    h,
-                    json.dumps(program),
-                    preview["fingerprint"],
-                    policy.model_dump_json(),
+                    rid, uid, int(time.time()) + 600, h, json.dumps(program),
+                    preview["fingerprint"], policy.model_dump_json(), x.goal,
+                    x.format, x.delimiter, options_digest,
                 ),
             )
-        return JSONResponse(
-            dict(
-                ref=rid,
-                review=review,
-                profile=profile,
-                policy=policy.model_dump(),
-                trace=preview["trace"],
-                model_policy=trace.get("model_policy"),
-                kept=preview["kept"],
-                held=preview["held"],
-                changed=preview["changed"],
-                sample=accepted,
-                issues=rejected,
-                ms=round((time.monotonic() - start) * 1000),
-            )
-        )
+        return JSONResponse(dict(
+            ref=rid, review=review, profile=profile, policy=policy.model_dump(),
+            trace=preview["trace"], model_policy=trace.get("model_policy"),
+            kept=preview["kept"], held=preview["held"], changed=preview["changed"],
+            sample=accepted, issues=rejected, quality=preview.get("quality", {}),
+            ms=round((time.monotonic() - start) * 1000),
+        ))
+
+    # The administrator can review a member's plan, but only with the exact
+    # original file. Its content is deliberately not stored in the database.
     with db() as c:
         plan = c.execute(
-            "select * from plans where id=? and owner=?", (x.ref, uid)
+            "select * from plans where id=? and (owner=? or ?='admin')",
+            (x.ref, uid, role),
         ).fetchone()
     check(
-        plan and plan["expires"] >= time.time() and plan["hash"] == h,
-        "Plan expired, already used or input changed. Review again.",
+        plan and plan["expires"] >= time.time(),
+        "Plan expired, already used or not available to this account.",
         409,
     )
     if x.action == "amend":
+        check(plan["owner"] == uid, "Only the uploader can amend this review.", 403)
+    if x.action == "approve":
+        check(role == "admin", "A workspace administrator must approve exports.", 403)
+
+    # Replay settings come from the saved plan, never from a mutable browser form.
+    x.goal = plan["goal"]
+    x.format = plan["format"]
+    x.delimiter = plan["delimiter"]
+    x.quality_options = json.loads(plan["quality_options"])
+    options_digest = json.dumps(x.quality_options, sort_keys=True, separators=(",", ":"))
+    h = digest(x.format + "\0" + x.delimiter + "\0" + options_digest + "\0" + x.raw)
+    check(
+        plan["hash"] == h,
+        "The source file differs from the reviewed upload. Select the exact original file.",
+        409,
+    )
+
+    if x.action == "amend":
         corrected = sandbox(x)
-        # An edit and an approval racing for the same review cannot both win.
         with db(True) as c:
-            consume_plan(c, uid, x.ref)
+            consume_plan(c, plan["owner"], x.ref)
+        corrected["format"] = "csv"
         return JSONResponse(corrected)
+
     report = sandbox(x, json.loads(plan["program"]))
     check(
         report["fingerprint"] == plan["fp"],
         "Replayed result differs from preview. Review again.",
         409,
     )
+    now = int(time.time())
     audit = dict(
-        id=x.ref,
-        at=int(time.time()),
-        fp=report["fingerprint"],
-        policy=json.loads(plan["policy"]),
-        ms=round((time.monotonic() - start) * 1000),
-        **{k: report[k] for k in ["kept", "held", "changed", "trace"]}
+        id=x.ref, at=now, fp=report["fingerprint"],
+        policy=json.loads(plan["policy"]), approved_by=a["name"],
+        uploaded_by=plan["owner"], ms=round((time.monotonic() - start) * 1000),
+        **{k: report[k] for k in ["kept", "held", "changed", "trace"]},
+        quality=report.get("quality", {}),
     )
+    version_id = secrets.token_hex(12)
+    summary = dict(audit)
     with db(True) as c:
-        consume_plan(c, uid, x.ref)
+        consume_plan(c, plan["owner"], x.ref)
         c.execute(
             "insert into runs values(?,?,?,?)",
-            (x.ref, uid, audit["at"], json.dumps(audit)),
+            (x.ref, plan["owner"], now, json.dumps(audit)),
+        )
+        c.execute(
+            "insert into versions values(?,?,?,?,?,?)",
+            (version_id, plan["owner"], now, "accepted.csv",
+             report["clean"], json.dumps(summary)),
         )
         c.execute(
             "delete from runs where owner=? and rowid not in (select rowid from runs where owner=? order by rowid desc limit 100)",
-            (uid, uid),
+            (plan["owner"], plan["owner"]),
         )
-        runs = history(c, uid)
-    return JSONResponse(dict(**report, audit=audit, runs=runs))
+        c.execute(
+            "delete from versions where owner=? and rowid not in (select rowid from versions where owner=? order by rowid desc limit 50)",
+            (plan["owner"], plan["owner"]),
+        )
+        runs = history(c, plan["owner"])
+    return JSONResponse(dict(**report, audit=audit, version_id=version_id, runs=runs))
