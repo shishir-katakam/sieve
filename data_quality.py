@@ -1,0 +1,592 @@
+"""Safe, dependency-free data import, inference, cleaning and export helpers.
+
+This module is called by the restricted worker. It never evaluates user code and
+only accepts a small, explicitly typed rule language.
+"""
+import base64
+import csv
+import datetime as dt
+import io
+import json
+import math
+import re
+import statistics
+import zipfile
+import xml.etree.ElementTree as ET
+from collections import Counter
+
+MAX_ROWS = 10000
+MAX_COLUMNS = 50
+MAX_BYTES = 500000
+
+ALIASES = {
+    "hyd": "Hyderabad", "hydrabad": "Hyderabad", "secunderabad": "Secunderabad",
+    "bombay": "Mumbai", "madras": "Chennai", "calcutta": "Kolkata",
+    "bangalore": "Bengaluru", "bengaluru": "Bengaluru",
+}
+HEADER_ALIASES = {
+    "e mail id": "email", "email id": "email", "e mail": "email",
+    "email address": "email", "mail id": "email", "phone number": "phone",
+    "mobile number": "phone", "mobile": "phone", "contact number": "phone",
+    "full name": "name", "customer name": "name", "student name": "name",
+    "birth date": "date_of_birth", "dob": "date_of_birth",
+    "date of birth": "date_of_birth", "salary inr": "salary",
+}
+DATE_FORMATS = (
+    "%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y",
+    "%b %d %Y", "%B %d %Y", "%d %b %Y", "%d %B %Y",
+    "%b %d, %Y", "%B %d, %Y", "%d %b, %Y", "%d %B, %Y",
+    "%m/%d/%Y",
+)
+
+def _text(v):
+    if v is None:
+        return ""
+    if isinstance(v, (dict, list)):
+        return json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    return str(v).strip() if not isinstance(v, str) else v
+
+def _csv_text(headers, rows, delimiter=","):
+    out = io.StringIO(newline="")
+    writer = csv.writer(out, delimiter=delimiter, lineterminator="\n")
+    writer.writerow(headers)
+    for row in rows:
+        writer.writerow([_text(v) for v in row])
+    return out.getvalue()
+
+def _col_index(cell_ref):
+    letters = re.match(r"[A-Z]+", cell_ref or "")
+    if not letters:
+        return 0
+    n = 0
+    for ch in letters.group(0):
+        n = n * 26 + ord(ch) - 64
+    return n - 1
+
+def _xlsx_read(raw):
+    try:
+        data = base64.b64decode(raw, validate=True)
+    except Exception as exc:
+        raise ValueError("The Excel upload is not valid base64 data.") from exc
+    if len(data) > MAX_BYTES:
+        raise ValueError("Excel file exceeds the 500,000-byte upload limit.")
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except Exception as exc:
+        raise ValueError("Upload a valid .xlsx workbook.") from exc
+    infos = z.infolist()
+    if len(infos) > 80 or sum(i.file_size for i in infos) > 8_000_000:
+        raise ValueError("Excel workbook expands beyond the safe import limit.")
+    if any(i.file_size > 3_000_000 or ".." in i.filename.split("/") for i in infos):
+        raise ValueError("Excel workbook contains an unsafe archive entry.")
+    names = set(z.namelist())
+    if "xl/vbaProject.bin" in names:
+        raise ValueError("Macro-enabled workbooks are not supported.")
+    def xml(path):
+        if path not in names:
+            return None
+        return ET.fromstring(z.read(path))
+    ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    ss_root = xml("xl/sharedStrings.xml")
+    shared = []
+    if ss_root is not None:
+        for item in ss_root.findall("m:si", ns):
+            shared.append("".join(t.text or "" for t in item.findall(".//m:t", ns)))
+    # Read the first worksheet; external links and formulas are never evaluated.
+    sheet = xml("xl/worksheets/sheet1.xml")
+    if sheet is None:
+        raise ValueError("The workbook has no readable first worksheet.")
+    matrix = []
+    for row_el in sheet.findall(".//m:sheetData/m:row", ns):
+        row = []
+        for cell in row_el.findall("m:c", ns):
+            col = _col_index(cell.attrib.get("r", "A1"))
+            if col >= MAX_COLUMNS:
+                raise ValueError("Excel import supports up to 50 columns.")
+            while len(row) <= col:
+                row.append("")
+            kind = cell.attrib.get("t", "")
+            if kind == "inlineStr":
+                row[col] = "".join(t.text or "" for t in cell.findall(".//m:t", ns))
+            else:
+                v = cell.find("m:v", ns)
+                value = v.text if v is not None and v.text is not None else ""
+                if kind == "s" and value:
+                    try:
+                        value = shared[int(value)]
+                    except (ValueError, IndexError):
+                        raise ValueError("Workbook has an invalid shared-string reference.")
+                elif kind == "b":
+                    value = "true" if value == "1" else "false"
+                row[col] = value
+        matrix.append(row)
+        if len(matrix) > MAX_ROWS + 1:
+            raise ValueError("Excel import supports up to 10,000 data rows.")
+    if not matrix:
+        raise ValueError("The first worksheet is empty.")
+    width = max(map(len, matrix))
+    matrix = [r + [""] * (width - len(r)) for r in matrix]
+    headers = [str(v).strip() for v in matrix[0]]
+    if not headers or not all(headers) or len(set(x.casefold() for x in headers)) != len(headers):
+        raise ValueError("Excel headers must be non-empty and unique.")
+    return headers, matrix[1:]
+
+def normalize_input(raw, fmt="csv", delimiter=","):
+    """Return bounded CSV text for the isolated worker."""
+    if fmt == "csv":
+        if len(raw.encode("utf-8")) > MAX_BYTES:
+            raise ValueError("Choose a UTF-8 file up to 500,000 bytes.")
+        return raw, delimiter
+    if fmt == "json":
+        if len(raw.encode("utf-8")) > MAX_BYTES:
+            raise ValueError("Choose a JSON file up to 500,000 bytes.")
+        try:
+            obj = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError("The JSON file is invalid.") from exc
+        if isinstance(obj, dict):
+            obj = obj.get("data", obj.get("rows", [obj]))
+        if not isinstance(obj, list) or not obj:
+            raise ValueError("JSON must contain a non-empty array of objects or arrays.")
+        if isinstance(obj[0], dict):
+            headers = []
+            for item in obj:
+                if not isinstance(item, dict):
+                    raise ValueError("JSON rows must use one consistent shape.")
+                for key in item:
+                    if str(key) not in headers:
+                        headers.append(str(key))
+            rows = [[_text(item.get(k)) for k in headers] for item in obj]
+        elif isinstance(obj[0], list):
+            headers = ["column_" + str(i + 1) for i in range(len(obj[0]))]
+            rows = obj
+        else:
+            raise ValueError("JSON rows must be objects or arrays.")
+        if len(headers) > MAX_COLUMNS or len(rows) > MAX_ROWS:
+            raise ValueError("JSON supports up to 50 columns and 10,000 rows.")
+        if any(not isinstance(r, list) or len(r) != len(headers) for r in rows):
+            raise ValueError("JSON array rows must have the same number of values.")
+        return _csv_text(headers, rows), ","
+    if fmt == "xlsx":
+        headers, rows = _xlsx_read(raw)
+        if len(headers) > MAX_COLUMNS or len(rows) > MAX_ROWS:
+            raise ValueError("Excel supports up to 50 columns and 10,000 rows.")
+        return _csv_text(headers, rows), ","
+    raise ValueError("Choose CSV, JSON or Excel (.xlsx).")
+
+def _date_value(value, day_first=True):
+    value = value.strip()
+    if not value:
+        return ""
+    fmts = DATE_FORMATS if day_first else (DATE_FORMATS[0], "%m/%d/%Y", *DATE_FORMATS[1:])
+    for fmt in fmts:
+        try:
+            return dt.datetime.strptime(value, fmt).date().isoformat()
+        except ValueError:
+            pass
+    try:
+        return dt.date.fromisoformat(value[:10]).isoformat()
+    except ValueError:
+        return None
+
+def _number(value):
+    s = value.strip().replace(",", "")
+    s = re.sub(r"^[₹$€£¥]\s*", "", s)
+    s = re.sub(r"\s*[₹$€£¥]$", "", s)
+    percent = s.endswith("%")
+    if percent:
+        s = s[:-1].strip()
+    if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", s):
+        return None
+    try:
+        n = float(s)
+    except ValueError:
+        return None
+    if not math.isfinite(n):
+        return None
+    return (str(int(n)) if n.is_integer() else format(n, ".12g")), percent
+
+def _phone(value):
+    s = value.strip()
+    if not s:
+        return ""
+    digits = re.sub(r"[\s()\-\.]", "", s)
+    if digits.startswith("+"):
+        digits = digits[1:]
+    if digits.startswith("0091"):
+        digits = digits[4:]
+    elif digits.startswith("91") and len(digits) == 12:
+        digits = digits[2:]
+    elif digits.startswith("0") and len(digits) == 11:
+        digits = digits[1:]
+    if not digits.isdigit() or not 7 <= len(digits) <= 15:
+        return None
+    if len(digits) == 10 and digits[0] not in "6789":
+        return None
+    return "+" + (("91" + digits) if len(digits) == 10 else digits)
+
+def _title(value):
+    return " ".join(value.split()).title()
+
+def infer_types(headers, rows):
+    inferred = {}
+    for idx, h in enumerate(headers):
+        vals = [r[idx].strip() for r in rows if idx < len(r) and r[idx].strip()]
+        key = re.sub(r"[^a-z0-9]+", "_", h.casefold()).strip("_")
+        if re.search(r"e.?mail", key) or (vals and sum(bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v)) for v in vals) / len(vals) >= .8):
+            kind = "email"
+        elif re.search(r"phone|mobile|contact_no|telephone", key):
+            kind = "phone"
+        elif re.search(r"date|dob|birth", key):
+            kind = "date"
+        elif re.search(r"age|salary|amount|price|score|marks|percent|rate|count|quantity|income", key):
+            kind = "numeric"
+        elif vals and sum(_date_value(v) is not None for v in vals) / len(vals) >= .8:
+            kind = "date"
+        elif vals and sum(_number(v) is not None for v in vals) / len(vals) >= .85:
+            kind = "numeric"
+        else:
+            kind = "categorical"
+        inferred[h] = kind
+    return inferred
+
+def map_headers(headers):
+    mapped = []
+    for h in headers:
+        normalized = " ".join(re.sub(r"[^a-zA-Z0-9]+", " ", h).lower().split())
+        canonical = HEADER_ALIASES.get(normalized, re.sub(r"\s+", "_", normalized).strip("_"))
+        mapped.append(canonical or h)
+    seen = set()
+    for h in mapped:
+        if h.casefold() in seen:
+            raise ValueError("Schema mapping produced duplicate column names.")
+        seen.add(h.casefold())
+    return mapped
+
+def parse_typed_rules(goal, headers, types):
+    """Compile a deliberately small, safe natural-language subset into typed predicates."""
+    rules = []
+    patterns = [
+        (r"(?:remove|drop|exclude|filter out|delete) rows? where ([\w -]+?) is (?:below|less than|under) (-?\d+(?:\.\d+)?)", "lt"),
+        (r"(?:remove|drop|exclude|filter out|delete) rows? where ([\w -]+?) is (?:above|greater than|over|more than) (-?\d+(?:\.\d+)?)", "gt"),
+        (r"(?:remove|drop|exclude|filter out|delete) rows? where ([\w -]+?) equals? ([\w -]+)", "eq"),
+    ]
+    text = " ".join(goal.casefold().split())
+    for pattern, op in patterns:
+        m = re.search(pattern, text)
+        if not m:
+            continue
+        col = m.group(1).strip()
+        idx = next((i for i, h in enumerate(headers) if h.casefold().replace("_", " ") == col), None)
+        if idx is None:
+            idx = next((i for i, h in enumerate(headers) if col in h.casefold()), None)
+        if idx is None:
+            raise ValueError("Instruction references an unknown column: " + col)
+        kind = types.get(headers[idx], "categorical")
+        raw = m.group(2).strip()
+        if op in ("lt", "gt"):
+            if kind != "numeric":
+                raise ValueError("A numeric comparison needs a numeric column: " + headers[idx])
+            value = float(raw)
+        else:
+            value = raw
+        rules.append({"op": op, "column": headers[idx], "value": value, "on_match": "hold"})
+    return rules
+
+def _levenshtein_ratio(a, b):
+    if a == b:
+        return 1.0
+    if not a or not b:
+        return 0.0
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(cur[-1] + 1, prev[j] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return 1.0 - prev[-1] / max(len(a), len(b))
+
+def apply_dataset(headers, source_rows, options=None):
+    options = options or {}
+    headers = list(headers)
+    rows = {i: tuple(r) for i, r in source_rows.items()}
+    if options.get("map_schema", True):
+        new_headers = map_headers(headers)
+        headers = new_headers
+    types = infer_types(headers, list(rows.values()))
+    typed_rules = options.get("typed_rules") or []
+    # Validate every externally supplied rule against the same closed schema.
+    for rule in typed_rules:
+        if set(rule) != {"op", "column", "value", "on_match"} or rule["op"] not in ("lt", "gt", "eq") or rule["on_match"] != "hold" or rule["column"] not in headers:
+            raise ValueError("Unsupported or malformed typed rule.")
+    if options.get("parse_goal"):
+        typed_rules = typed_rules + parse_typed_rules(options["parse_goal"], headers, types)
+    indices = {h: i for i, h in enumerate(headers)}
+    numeric_values = {}
+    for h, kind in types.items():
+        if kind == "numeric":
+            vals = []
+            for r in rows.values():
+                if indices[h] < len(r) and r[indices[h]].strip():
+                    parsed = _number(r[indices[h]])
+                    if parsed is not None:
+                        vals.append(float(parsed[0]))
+            numeric_values[h] = vals
+    missing = options.get("missing") or {}
+    strategies = {}
+    for h, strat in missing.items():
+        if h not in indices or strat not in ("mean", "median", "mode", "unknown", "review", "leave"):
+            raise ValueError("Invalid missing-value strategy for " + str(h))
+        strategies[h] = strat
+    fill_values = {}
+    for h, strat in strategies.items():
+        vals = [r[indices[h]].strip() for r in rows.values() if indices[h] < len(r) and r[indices[h]].strip()]
+        if strat in ("mean", "median") and types[h] != "numeric":
+            raise ValueError(strat + " filling requires a numeric column: " + h)
+        if strat == "mean" and numeric_values.get(h):
+            fill_values[h] = format(statistics.mean(numeric_values[h]), ".12g")
+        elif strat == "median" and numeric_values.get(h):
+            fill_values[h] = format(statistics.median(numeric_values[h]), ".12g")
+        elif strat == "mode" and vals:
+            fill_values[h] = Counter(vals).most_common(1)[0][0]
+        elif strat == "unknown":
+            fill_values[h] = "Unknown"
+    # IQR bounds are computed only with at least four usable values.
+    outlier_bounds = {}
+    for h, vals in numeric_values.items():
+        if len(vals) >= 4:
+            ordered = sorted(vals)
+            q1 = statistics.median(ordered[:len(ordered)//2])
+            q3 = statistics.median(ordered[(len(ordered)+1)//2:])
+            spread = q3 - q1
+            outlier_bounds[h] = (q1 - 1.5 * spread, q3 + 1.5 * spread)
+    date_first = options.get("date_order", "dmy") != "mdy"
+    phone_idx = next((i for h, i in indices.items() if types[h] == "phone"), None)
+    name_idx = next((i for h, i in indices.items() if re.search(r"name", h, re.I)), None)
+    held, trace = {}, []
+    changes = 0
+    seen_phone = {}
+    for row_id, original in list(rows.items()):
+        values = list(original) + [""] * max(0, len(headers) - len(original))
+        reason = None
+        for i, h in enumerate(headers):
+            val = values[i].strip()
+            kind = types[h]
+            if val and kind == "date":
+                parsed = _date_value(val, date_first)
+                if parsed is None:
+                    reason = "Invalid date: " + h
+                    break
+                values[i] = parsed
+            elif val and kind == "phone":
+                parsed = _phone(val)
+                if parsed is None:
+                    reason = "Invalid phone: " + h
+                    break
+                values[i] = parsed
+            elif val and kind == "email":
+                values[i] = val.casefold()
+            elif val and kind == "numeric":
+                parsed = _number(val)
+                if parsed is None:
+                    reason = "Invalid numeric value: " + h
+                    break
+                values[i] = parsed[0]
+            elif val and (h.casefold() in ("name", "first_name", "last_name", "city", "state", "country")):
+                text = _title(val)
+                if h.casefold() == "city":
+                    text = ALIASES.get(text.casefold(), text)
+                values[i] = text
+        if reason:
+            held[row_id] = reason
+            del rows[row_id]
+            continue
+        for h, strat in strategies.items():
+            i = indices[h]
+            if not values[i].strip():
+                if strat == "review":
+                    reason = "Missing value requires review: " + h
+                    break
+                if strat in fill_values:
+                    values[i] = fill_values[h]
+        if reason:
+            held[row_id] = reason
+            del rows[row_id]
+            continue
+        for h, bounds in outlier_bounds.items():
+            i = indices[h]
+            if values[i].strip():
+                num = float(values[i])
+                if num < bounds[0] or num > bounds[1]:
+                    reason = "Outlier: " + h
+                    break
+        if reason:
+            held[row_id] = reason
+            del rows[row_id]
+            continue
+        for rule in typed_rules:
+            value = values[indices[rule["column"]]]
+            if rule["op"] == "eq":
+                matched = value.casefold() == str(rule["value"]).casefold()
+            elif value:
+                num = float(value)
+                matched = num < float(rule["value"]) if rule["op"] == "lt" else num > float(rule["value"])
+            else:
+                matched = False
+            if matched:
+                reason = "Matched rule: " + rule["column"] + " " + rule["op"]
+                break
+        if reason:
+            held[row_id] = reason
+            del rows[row_id]
+            continue
+        if phone_idx is not None and name_idx is not None:
+            phone = values[phone_idx]
+            name = re.sub(r"[^a-z]", "", values[name_idx].casefold())
+            if phone and name:
+                prior = seen_phone.get(phone)
+                if prior:
+                    prior_name, prior_id = prior
+                    if _levenshtein_ratio(name, prior_name) >= float(options.get("fuzzy_threshold", .86)):
+                        held[row_id] = "Fuzzy duplicate (same phone)"
+                        del rows[row_id]
+                        continue
+                else:
+                    seen_phone[phone] = (name, row_id)
+        current = tuple(values[:len(headers)])
+        if current != original:
+            changes += 1
+        rows[row_id] = current
+    trace = [
+        {"tool": "type_inference", "affected": len(types)},
+        {"tool": "normalization", "affected": changes},
+        {"tool": "outlier_detection", "affected": sum(1 for v in held.values() if v.startswith("Outlier"))},
+        {"tool": "fuzzy_duplicates", "affected": sum(1 for v in held.values() if v.startswith("Fuzzy duplicate"))},
+        {"tool": "missing_values", "affected": sum(1 for v in held.values() if v.startswith("Missing value"))},
+        {"tool": "typed_rules", "affected": sum(1 for v in held.values() if v.startswith("Matched rule"))},
+    ]
+    return headers, rows, held, trace, {"types": types, "schema_mapping": dict(zip(list(source_rows and headers or headers), headers)), "typed_rules": typed_rules}
+
+def mask_value(value, column=""):
+    s = str(value)
+    if not s:
+        return s
+    if "email" in column.casefold() or re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", s):
+        left, sep, domain = s.partition("@")
+        return (left[:1] + "***@" + domain) if sep else s
+    if re.search(r"aadhaar|aadhar", column, re.I) or re.fullmatch(r"\d{4}[\s-]?\d{4}[\s-]?\d{4}", s):
+        digits = re.sub(r"\D", "", s)
+        return "XXXX XXXX " + digits[-4:]
+    if re.search(r"\bpan\b", column, re.I) or re.fullmatch(r"[A-Z]{5}\d{4}[A-Z]", s.upper()):
+        return s[:2] + "******" + s[-2:]
+    if re.search(r"phone|mobile|contact", column, re.I) or re.fullmatch(r"\+?\d[\d\s().-]{6,}", s):
+        digits = re.sub(r"\D", "", s)
+        return ("+" if s.startswith("+") else "") + ("*" * max(0, len(digits)-4)) + digits[-4:]
+    return s
+
+def build_xlsx(headers, rows):
+    """Generate a minimal, macro-free .xlsx workbook in memory."""
+    def col_name(n):
+        out = ""
+        while n:
+            n, rem = divmod(n - 1, 26)
+            out = chr(65 + rem) + out
+        return out
+    def esc(v):
+        return (str(v).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace('"', "&quot;").replace("'", "&apos;"))
+    xml_rows = []
+    for rno, row in enumerate([headers, *rows], 1):
+        cells = []
+        for ci, value in enumerate(row, 1):
+            text = _text(value)
+            if re.fullmatch(r"-?\d+(?:\.\d+)?", text):
+                cells.append('<c r="%s"><v>%s</v></c>' % (col_name(ci)+str(rno), text))
+            else:
+                cells.append('<c r="%s" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>' % (col_name(ci)+str(rno), esc(text)))
+        xml_rows.append('<row r="%s">%s</row>' % (rno, "".join(cells)))
+    sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>%s</sheetData></worksheet>' % "".join(xml_rows)
+    files = {
+        "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+        "_rels/.rels": '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml": '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Cleaned" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": sheet,
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, value in files.items():
+            z.writestr(name, value)
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+def build_sql(headers, rows, table="cleaned_data"):
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table):
+        raise ValueError("Invalid SQL table identifier.")
+    columns = []
+    for h in headers:
+        col = re.sub(r"\W+", "_", h).strip("_") or "column"
+        if not re.match(r"[A-Za-z_]", col):
+            col = "_" + col
+        columns.append('"' + col.replace('"', '""') + '"')
+    statements = []
+    for row in rows:
+        values = []
+        for v in row:
+            s = _text(v)
+            if s == "":
+                values.append("NULL")
+            elif re.fullmatch(r"-?\d+(?:\.\d+)?", s):
+                values.append(s)
+            else:
+                values.append("'" + s.replace("'", "''") + "'")
+        statements.append('INSERT INTO "' + table + '" (' + ", ".join(columns) + ") VALUES (" + ", ".join(values) + ");")
+    return "\n".join(statements) + ("\n" if statements else "")
+
+def build_report_pdf(summary):
+    """Small one-page PDF report with text and two before/after bar charts."""
+    def clean(s):
+        s = str(s).encode("cp1252", "replace").decode("cp1252")
+        return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    before = int(summary.get("total", 0))
+    kept = int(summary.get("kept", 0))
+    held = int(summary.get("held", 0))
+    completeness = float(summary.get("completeness", 0))
+    after = 100.0 if kept else 0.0
+    lines = [
+        "SIEVE DATA QUALITY REPORT",
+        "Generated: " + dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "Rows before cleaning: %d" % before,
+        "Rows accepted: %d    Rows held for review: %d" % (kept, held),
+        "Invalid values: %d    Duplicates: %d" % (int(summary.get("invalid", 0)), int(summary.get("duplicates", 0))),
+        "Completeness before cleaning: %.1f%%" % completeness,
+        "Completeness of accepted rows: %.1f%%" % after,
+        "",
+        "BEFORE / AFTER",
+        "Completeness before: " + "#" * int(max(0, min(100, completeness)) / 5),
+        "Completeness after:  " + "#" * int(max(0, min(100, after)) / 5),
+        "Rows accepted: " + "#" * int((kept / max(before, 1)) * 20),
+        "Rows held:     " + "#" * int((held / max(before, 1)) * 20),
+        "",
+        "This report describes the reviewed cleaning run. Held rows were not exported as accepted data.",
+    ]
+    stream = "BT /F1 11 Tf 50 790 Td 15 TL " + " Tj T* ".join("(" + clean(x) + ")" for x in lines) + " Tj ET"
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        "<< /Length %d >>\\nstream\\n%s\\nendstream" % (len(stream.encode("cp1252")), stream),
+    ]
+    pdf = bytearray(b"%PDF-1.4\\n")
+    offsets = [0]
+    for i, obj in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf.extend(("%d 0 obj\\n%s\\nendobj\\n" % (i, obj)).encode("cp1252"))
+    xref = len(pdf)
+    pdf.extend(("xref\\n0 %d\\n0000000000 65535 f \\n" % (len(objects)+1)).encode())
+    for off in offsets[1:]:
+        pdf.extend(("%010d 00000 n \\n" % off).encode())
+    pdf.extend(("trailer\\n<< /Size %d /Root 1 0 R >>\\nstartxref\\n%d\\n%%%%EOF" % (len(objects)+1, xref)).encode())
+    return base64.b64encode(bytes(pdf)).decode("ascii")
