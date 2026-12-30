@@ -61,7 +61,7 @@ After approval, download:
 - Accepted CSV and held-row CSV.
 - Accepted Excel workbook (\`.xlsx\`) and JSON.
 - SQL \`INSERT\` statements. These are generated text; Sieve does not connect to a target database or execute the statements.
-- A PDF quality report with completeness, invalid and duplicate counts, and before/after summaries.
+- A PDF quality report with completeness, invalid, duplicate and outlier counts, plus vector before/after charts.
 - An audit JSON record.
 
 Spreadsheet-formula prefixes are escaped in CSV output. Enable PII masking to mask Aadhaar, PAN, phone and email values in accepted-data CSV/Excel/JSON/SQL exports and the held-row CSV. The browser preview remains a review surface and may show original values; protect access to the workspace accordingly.
