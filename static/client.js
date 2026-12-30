@@ -320,6 +320,7 @@ function draw() {
         const j = await api("approve", { raw, delimiter, format: inputFormat, goal: $("goal").value, quality_options: qualityOptions, ref: plan.ref });
         if (v !== version) return;
         report = j;
+        adminPending = null;
         plan.sample = [];
         plan.issues = [];
         clearSearch();
@@ -402,7 +403,7 @@ async function load(f) {
   }
   replace(decoded, f.name, lower.endsWith(".tsv") ? "\t" : ",", fmt, f.size);
   if (scheduledUploadId) await queueScheduledFile();
-  else if (adminPending) await approvePendingFile();
+  else if (adminPending) await reviewPendingFile();
   else await propose(!policy && engine === "minilm" && $("goal").value === $("goal").defaultValue);
 }
 function settings() {
@@ -464,25 +465,34 @@ function settings() {
     });
 }
 
-async function approvePendingFile() {
+async function reviewPendingFile() {
   const pending = adminPending;
   if (!pending) return;
-  const result = await api("approve", { raw, ref: pending.ref });
-  adminPending = null;
-  report = result;
-  plan = { policy: pending.policy, trace: result.trace, quality: result.quality };
-  headers = Object.keys(result.quality?.types || {});
-  const acceptedRows = (result.accepted || []).map((row) => [row[0], ...row.slice(2)]);
-  const heldRows = (result.rejected || []).map((row) => [row[0], ...row.slice(2)]);
-  source = [...acceptedRows, ...heldRows].sort((a, b) => a[0] - b[0]);
-  flagged = new Map((result.rejected || []).map((row) => [row[0], row[1]]));
-  updates = new Map((result.accepted || []).filter((row) => row[1] === "Updated").map((row) => [row[0], row.slice(2)]));
-  runs = result.runs || runs;
+  const preview = await api("review", { raw, ref: pending.ref });
+  plan = preview;
+  report = null;
+  headers = preview.profile.header;
+  source = preview.profile.sample.map((row, i) => [i + 2, ...row]);
+  flagged = new Map(preview.review.held);
+  updates = new Map(preview.review.changes);
+  plan.sample = [];
+  plan.issues = [];
+  preview.profile.sample.forEach((row, i) => {
+    const id = i + 2;
+    if (flagged.has(id)) plan.issues.push([id, flagged.get(id), ...row]);
+    else plan.sample.push([
+      id,
+      updates.has(id) ? "Updated" : "Clean",
+      ...(updates.get(id) || row),
+    ]);
+  });
+  delete plan.review;
+  delete plan.profile.sample;
   clearSearch();
-  tab = "Accepted";
+  tab = "Source";
   page = 0;
   draw();
-  note("Member dataset approved and versioned");
+  note("Member preview loaded. Inspect accepted and held rows before approving.");
 }
 async function showPendingReviews() {
   const data = await api("pending");
@@ -490,7 +500,7 @@ async function showPendingReviews() {
   modal(
     "Pending administrator reviews",
     list.length ? list.map((p, i) =>
-      `<div class="between"><div><strong>${esc(p.owner)} · ${esc(p.format.toUpperCase())}</strong><p>${esc(p.policy.strategy)} · ${esc(p.policy.dedup)} · expires ${new Date(p.expires * 1000).toLocaleTimeString()}</p><small>${esc(p.goal)}</small></div><button data-pending="${i}" class="outline">Review file</button></div>`
+      `<div class="between"><div><strong>${esc(p.owner)} · ${esc(p.format.toUpperCase())}</strong><p>${esc(p.policy.strategy)} · ${esc(p.policy.dedup)} · expires ${new Date(p.expires * 1000).toLocaleTimeString()}</p><small>${esc(p.goal)}</small>${p.reviewed_by ? `<small>In review by ${esc(p.reviewed_by)}</small>` : ""}</div><button data-pending="${i}" class="outline">Review file</button></div>`
     ).join("") : "<p>No pending approvals.</p>",
     true
   );
