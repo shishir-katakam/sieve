@@ -340,16 +340,28 @@ def execute_quality(header, rows, program, options, preview=False):
     core["held"] = len(all_held)
     core["kept"] = len(final_rows)
     core["trace"] = quality_trace + core["trace"]
+    pii = bool(options.get("mask_pii", False))
     core["rejects"] = _csv_text(
         ["record", "reason", "original_json"],
-        ([rid, reason, json.dumps(original_rows[rid], ensure_ascii=False)]
-         for rid, reason in sorted(all_held.items())),
+        (
+            [
+                rid,
+                reason,
+                json.dumps(
+                    [
+                        mask_value(v, new_header[i] if i < len(new_header) else "")
+                        for i, v in enumerate(original_rows[rid])
+                    ] if pii else original_rows[rid],
+                    ensure_ascii=False,
+                ),
+            ]
+            for rid, reason in sorted(all_held.items())
+        ),
     )
     core["rejected"] = [
         [rid, reason, *original_rows[rid]]
         for rid, reason in sorted(all_held.items())
     ]
-    pii = bool(options.get("mask_pii", False))
     export_rows = (
         [[mask_value(v, new_header[i]) for i, v in enumerate(row)] for row in final_rows]
         if pii else final_rows
