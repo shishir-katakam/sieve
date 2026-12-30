@@ -9,7 +9,7 @@ os.umask(0o077)
 parser = argparse.ArgumentParser()
 parser.add_argument(
     "action",
-    choices=["demo", "run", "add", "reset", "backup", "purge", "token", "revoke"],
+    choices=["demo", "run", "add", "reset", "backup", "purge", "token", "revoke", "promote", "demote"],
 )
 parser.add_argument("name", nargs="?")
 parser.add_argument("--port", type=int, default=8102)
@@ -60,6 +60,24 @@ else:
             if pw != getpass("Repeat: "):
                 parser.error("Mismatch")
             provision(args.name, pw, args.action == "reset")
+        elif args.action in ("promote", "demote"):
+            with db(True) as c:
+                row = c.execute(
+                    "select id,role from accounts where name=? and expires is null",
+                    (args.name,),
+                ).fetchone()
+                if not row:
+                    parser.error("Unknown persistent account")
+                if args.action == "promote":
+                    c.execute("update accounts set role='admin' where id=?", (row["id"],))
+                else:
+                    admins = c.execute(
+                        "select count(*) from accounts where role='admin' and expires is null"
+                    ).fetchone()[0]
+                    if row["role"] == "admin" and admins <= 1:
+                        parser.error("Cannot demote the last persistent administrator")
+                    c.execute("update accounts set role='member' where id=?", (row["id"],))
+            print(args.name + " is now " + ("admin" if args.action == "promote" else "member"))
         else:
             with db(True) as c:
                 row = c.execute(
