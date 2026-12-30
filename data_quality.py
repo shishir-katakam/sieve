@@ -481,7 +481,7 @@ def apply_dataset(headers, source_rows, options=None):
                 if re.search(r"salary|wage|income", h, re.I) and number < 0:
                     reason = "Outlier: " + h
                     break
-                if re.search(r"marks|score|percentage|percent", h, re.I) and number > 100:
+                if re.search(r"marks|score|percentage|percent", h, re.I) and (number < 0 or number > 100):
                     reason = "Outlier: " + h
                     break
                 values[i] = parsed[0]
@@ -618,10 +618,17 @@ def build_sql(headers, rows, table="cleaned_data"):
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table):
         raise ValueError("Invalid SQL table identifier.")
     columns = []
+    used = set()
     for h in headers:
         col = re.sub(r"\W+", "_", h).strip("_") or "column"
         if not re.match(r"[A-Za-z_]", col):
             col = "_" + col
+        base = col
+        suffix = 2
+        while col.casefold() in used:
+            col = f"{base}_{suffix}"
+            suffix += 1
+        used.add(col.casefold())
         columns.append('"' + col.replace('"', '""') + '"')
     statements = []
     for row in rows:
