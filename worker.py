@@ -271,7 +271,7 @@ def execute(header, raw, program, preview=False):
 def execute_quality(header, rows, program, options, preview=False):
     from data_quality import (
         apply_dataset, profile, build_xlsx, build_sql, build_report_pdf,
-        mask_value, _csv_text
+        mask_value, _csv_text, email_indices
     )
     original_header = list(header)
     original_rows = {i: tuple(r) for i, r in rows.items()}
@@ -298,6 +298,7 @@ def execute_quality(header, rows, program, options, preview=False):
         core["changed"] = len(combined_changes)
         core["trace"] = quality_trace + core["trace"]
         base_profile["header"] = new_header
+        base_profile["emails"] = email_indices(new_header)
         base_profile["quality"] = metadata
         base_profile["completeness"] = (
             round(100 * sum(bool(str(v).strip()) for r in original_rows.values() for v in r)
@@ -308,6 +309,25 @@ def execute_quality(header, rows, program, options, preview=False):
             held=[[i, reason] for i, reason in sorted(all_held.items())],
             changes=combined_changes,
         )
+        pii = bool(options.get("mask_pii", False))
+        preview_rows = [
+            changed_after_core.get(rid, list(row))
+            for rid, row in prepared.items() if rid not in core_held
+        ]
+        if pii:
+            preview_rows = [
+                [mask_value(v, new_header[i]) for i, v in enumerate(row)]
+                for row in preview_rows
+            ]
+        preview_clean = csvout(new_header, preview_rows)
+        preview_rejects = csvout(
+            ["record", "reason", "original_json"],
+            ([rid, reason, json.dumps(original_rows[rid], ensure_ascii=False)]
+             for rid, reason in sorted(all_held.items())),
+        )
+        core["fingerprint"] = hashlib.sha256(
+            (preview_clean + "\0" + preview_rejects).encode()
+        ).hexdigest()
         core["quality"] = metadata
         return core
 
@@ -335,6 +355,9 @@ def execute_quality(header, rows, program, options, preview=False):
         if pii else final_rows
     )
     core["clean"] = csvout(new_header, export_rows)
+    core["fingerprint"] = hashlib.sha256(
+        (core["clean"] + "\0" + core["rejects"]).encode()
+    ).hexdigest()
     core["exports"] = dict(
         xlsx=build_xlsx(new_header, export_rows),
         json=json.dumps(
@@ -346,6 +369,7 @@ def execute_quality(header, rows, program, options, preview=False):
             total=len(original_rows), kept=len(final_rows), held=len(all_held),
             invalid=invalid, duplicates=duplicates,
             completeness=base_profile.get("completeness", 0),
+            after_completeness=after_completeness,
         )),
     )
     core["quality"] = dict(
@@ -353,7 +377,8 @@ def execute_quality(header, rows, program, options, preview=False):
         summary=dict(
             total=len(original_rows), kept=len(final_rows), held=len(all_held),
             invalid=invalid, duplicates=duplicates,
-            completeness=base_profile.get("completeness", 0), pii_masked=pii,
+            completeness=base_profile.get("completeness", 0),
+            after_completeness=after_completeness, pii_masked=pii,
         ),
     )
     return core
