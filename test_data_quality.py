@@ -83,6 +83,12 @@ class DataQualityTests(unittest.TestCase):
         self.assertIn(2, cleaned)
         self.assertEqual(held[3], "Fuzzy duplicate (same phone)")
 
+    def test_negative_currency_symbol_order_is_parsed(self):
+        from data_quality import _number
+        self.assertEqual(_number("-₹5,000"), ("-5000", False))
+        self.assertEqual(_number("₹-5,000"), ("-5000", False))
+        self.assertEqual(_number("$1,250"), ("1250", False))
+
     def test_invalid_phone_is_held_and_indian_prefix_is_normalized(self):
         headers = ["name", "phone"]
         rows = {2: ("Asha", "98765 43210"), 3: ("Bala", "12345")}
@@ -198,6 +204,8 @@ class DataQualityTests(unittest.TestCase):
         self.assertTrue(pdf.startswith(b"%PDF-1.4\n"))
         self.assertIn(b"xref\n", pdf)
         self.assertIn(b"startxref\n", pdf)
+        self.assertIn(b"ROW ACCOUNTING", pdf)
+        self.assertIn(b"Outliers: 0", pdf)
 
 
 if __name__ == "__main__":
