@@ -63,11 +63,18 @@ with db() as c:
     pragma journal_mode=WAL;
     create table if not exists accounts(
         id integer primary key autoincrement, name text not null unique,
-        password text, expires integer);
+        password text, expires integer, role text not null default 'member');
     create table if not exists sessions(
         hash text primary key, owner integer not null references accounts on delete cascade, expires integer not null);
     create index if not exists sessions_owner on sessions(owner);
     """)
+with db(True) as c:
+    columns = {row["name"] for row in c.execute("pragma table_info(accounts)")}
+    if "role" not in columns:
+        c.execute("alter table accounts add column role text not null default 'member'")
+        c.execute(
+            "update accounts set role='admin' where id=(select min(id) from accounts where expires is null)"
+        )
 
 
 def digest(t):
@@ -193,7 +200,7 @@ def resolve(token):
         return None
     with db() as c:
         a = c.execute(
-            "select id,name,accounts.expires as guest from sessions join accounts on owner=id where hash=? and sessions.expires>? and (accounts.expires is null or accounts.expires>?)",
+            "select id,name,accounts.expires as guest,accounts.role as role from sessions join accounts on owner=id where hash=? and sessions.expires>? and (accounts.expires is null or accounts.expires>?)",
             (digest(token), time.time(), time.time()),
         ).fetchone()
         return dict(a) if a and (demo or a["guest"] is None) else None
@@ -241,7 +248,14 @@ def provision(name, password, reset=False):
                 (name,),
             )
         else:
-            c.execute("insert into accounts(name,password) values(?,?)", (name, h))
+            first_admin = c.execute(
+                "select 1 from accounts where role='admin' and expires is null limit 1"
+            ).fetchone()
+            role = "member" if first_admin else "admin"
+            c.execute(
+                "insert into accounts(name,password,role) values(?,?,?)",
+                (name, h, role),
+            )
 
 
 def purge(c):
@@ -298,11 +312,13 @@ def auth(x: Login, r: Request, response: Response):
             )
             name = "demo." + secrets.token_hex(8)
             uid = c.execute(
-                "insert into accounts(name,expires) values(?,?)", (name, exp)
+                "insert into accounts(name,expires,role) values(?,?,'admin')", (name, exp)
             ).lastrowid
+            role = "admin"
             app.state.seed(c, uid)
         else:
             uid = a["id"]
+            role = a["role"]
             check(
                 c.execute(
                     "select 1 from accounts where id=? and password=?",
@@ -327,7 +343,7 @@ def auth(x: Login, r: Request, response: Response):
         max_age=lifetime,
         path="/",
     )
-    return dict(id=uid, name=name, guest=exp if x.guest else None)
+    return dict(id=uid, name=name, guest=exp if x.guest else None, role=role)
 
 
 @app.post("/logout")
