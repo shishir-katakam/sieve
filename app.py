@@ -20,7 +20,8 @@ create table if not exists plans(
  id text primary key, owner integer not null references accounts on delete cascade,
  expires integer, hash text, program text, fp text, policy text,
  goal text not null default '', format text not null default 'csv',
- delimiter text not null default ',', quality_options text not null default '{}'
+ delimiter text not null default ',', quality_options text not null default '{}',
+ reviewed_by integer references accounts(id), reviewed_at integer
 );
 create table if not exists runs(id text primary key,owner integer not null references accounts on delete cascade,created integer,report text);
 create table if not exists versions(
@@ -52,6 +53,8 @@ with db(True) as c:
         ("format", "text not null default 'csv'"),
         ("delimiter", "text not null default ','"),
         ("quality_options", "text not null default '{}'"),
+        ("reviewed_by", "integer references accounts(id)"),
+        ("reviewed_at", "integer"),
     ):
         if name not in columns:
             c.execute(f"alter table plans add column {name} {definition}")
@@ -60,7 +63,7 @@ workers = threading.BoundedSemaphore(3)
 
 
 class Input(Data):
-    action: Literal["list", "plan", "approve", "amend", "pending", "versions", "rollback", "schedules", "schedule", "delete_schedule", "scheduled_upload", "schedule_files"]
+    action: Literal["list", "plan", "review", "approve", "amend", "pending", "versions", "rollback", "schedules", "schedule", "delete_schedule", "scheduled_upload", "schedule_files"]
     raw: str = Field("", max_length=1000000)
     goal: str = Field("", max_length=300)
     delimiter: Literal[",", ";", "\t"] = ","
@@ -162,11 +165,15 @@ def api(x: Input, a=Depends(user)):
             rows = c.execute(
                 """select plans.id,plans.owner,accounts.name as owner_name,
                           plans.expires,plans.policy,plans.goal,plans.format,
-                          plans.delimiter,plans.quality_options
+                          plans.delimiter,plans.quality_options,
+                          plans.reviewed_by,plans.reviewed_at,
+                          reviewer.name as reviewer_name
                    from plans join accounts on accounts.id=plans.owner
+                   left join accounts as reviewer on reviewer.id=plans.reviewed_by
                    where plans.expires>=? and accounts.expires is null
+                     and plans.owner<>?
                    order by plans.rowid asc limit 100""",
-                (time.time(),),
+                (time.time(), uid),
             ).fetchall()
         return dict(pending=[
             dict(
@@ -174,6 +181,8 @@ def api(x: Input, a=Depends(user)):
                 policy=json.loads(r["policy"]), goal=r["goal"], format=r["format"],
                 delimiter=r["delimiter"],
                 quality_options=json.loads(r["quality_options"]),
+                reviewed_by=r["reviewer_name"],
+                reviewed_at=r["reviewed_at"],
             ) for r in rows
         ])
 
@@ -340,18 +349,78 @@ def api(x: Input, a=Depends(user)):
             )
             c.execute(
                 """insert into plans
-                   (id,owner,expires,hash,program,fp,policy,goal,format,delimiter,quality_options)
-                   values(?,?,?,?,?,?,?,?,?,?,?)""",
+                   (id,owner,expires,hash,program,fp,policy,goal,format,delimiter,quality_options,reviewed_by,reviewed_at)
+                   values(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     rid, uid, int(time.time()) + 600, h, json.dumps(program),
                     preview["fingerprint"], policy.model_dump_json(), x.goal,
                     x.format, x.delimiter, options_digest,
+                    uid if role == "admin" else None,
+                    int(time.time()) if role == "admin" else None,
                 ),
             )
         return JSONResponse(dict(
             ref=rid, review=review, profile=profile, policy=policy.model_dump(),
             trace=preview["trace"], model_policy=trace.get("model_policy"),
             kept=preview["kept"], held=preview["held"], changed=preview["changed"],
+            sample=accepted, issues=rejected, quality=preview.get("quality", {}),
+            ms=round((time.monotonic() - start) * 1000),
+        ))
+
+    # Administrator review reruns the exact stored policy against the original
+    # upload. Only the reviewer who produced this preview can approve it.
+    if x.action == "review":
+        check(role == "admin", "Only administrators can review member uploads.", 403)
+        check(plan["owner"] != uid, "Use the workspace preview for your own upload.", 403)
+        check(
+            plan["reviewed_by"] in (None, uid),
+            "Another administrator has already taken this review.",
+            409,
+        )
+        x.goal = plan["goal"]
+        x.format = plan["format"]
+        x.delimiter = plan["delimiter"]
+        x.quality_options = json.loads(plan["quality_options"])
+        options_digest = json.dumps(x.quality_options, sort_keys=True, separators=(",", ":"))
+        h = digest(x.format + "\0" + x.delimiter + "\0" + options_digest + "\0" + x.raw)
+        check(
+            plan["hash"] == h,
+            "The source file differs from the member's reviewed upload.",
+            409,
+        )
+        preview = sandbox(x, json.loads(plan["program"]), preview=True)
+        check(
+            preview["fingerprint"] == plan["fp"],
+            "The review replay differs from the member's preview.",
+            409,
+        )
+        with db(True) as c:
+            c.execute(
+                "update plans set reviewed_by=?,reviewed_at=? where id=? and (reviewed_by is null or reviewed_by=?)",
+                (uid, int(time.time()), x.ref, uid),
+            )
+        profile = preview["profile"]
+        review = preview["review"]
+        changes = dict(review["changes"])
+        held = dict(review["held"])
+        accepted = []
+        for index, row in enumerate(profile["sample"], 2):
+            if index not in held:
+                accepted.append([
+                    index, "Updated" if index in changes else "Clean",
+                    *changes.get(index, row),
+                ])
+                if len(accepted) == 8:
+                    break
+        rejected = [
+            [i, reason, *profile["sample"][i - 2]]
+            for i, reason in review["held"][:8]
+        ]
+        return JSONResponse(dict(
+            ref=x.ref, review=review, profile=profile,
+            policy=json.loads(plan["policy"]),
+            trace=preview["trace"], kept=preview["kept"],
+            held=preview["held"], changed=preview["changed"],
             sample=accepted, issues=rejected, quality=preview.get("quality", {}),
             ms=round((time.monotonic() - start) * 1000),
         ))
@@ -380,6 +449,11 @@ def api(x: Input, a=Depends(user)):
         check(plan["owner"] == uid, "Only the uploader can amend this review.", 403)
     if x.action == "approve":
         check(role == "admin", "A workspace administrator must approve exports.", 403)
+        check(
+            plan["reviewed_by"] == uid,
+            "Inspect the pending dataset preview before approving this export.",
+            403,
+        )
 
     # Replay settings come from the saved plan, never from a mutable browser form.
     x.goal = plan["goal"]
