@@ -322,8 +322,20 @@ def execute_quality(header, rows, program, options, preview=False):
         preview_clean = csvout(new_header, preview_rows)
         preview_rejects = csvout(
             ["record", "reason", "original_json"],
-            ([rid, reason, json.dumps(original_rows[rid], ensure_ascii=False)]
-             for rid, reason in sorted(all_held.items())),
+            (
+                [
+                    rid,
+                    reason,
+                    json.dumps(
+                        [
+                            mask_value(v, new_header[i] if i < len(new_header) else "")
+                            for i, v in enumerate(original_rows[rid])
+                        ] if pii else original_rows[rid],
+                        ensure_ascii=False,
+                    ),
+                ]
+                for rid, reason in sorted(all_held.items())
+            ),
         )
         core["fingerprint"] = hashlib.sha256(
             (preview_clean + "\0" + preview_rejects).encode()
@@ -367,6 +379,11 @@ def execute_quality(header, rows, program, options, preview=False):
         if pii else final_rows
     )
     core["clean"] = csvout(new_header, export_rows)
+    after_completeness = round(
+        100 * sum(bool(str(v).strip()) for row in export_rows for v in row)
+        / max(1, len(export_rows) * len(new_header)),
+        2,
+    )
     core["fingerprint"] = hashlib.sha256(
         (core["clean"] + "\0" + core["rejects"]).encode()
     ).hexdigest()
