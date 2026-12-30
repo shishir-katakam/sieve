@@ -1,89 +1,146 @@
-# Sieve · Sandboxed CSV cleaning agent
+# Sieve · Sandboxed data quality workspace
 
-Inspect a CSV, turn an instruction into a constrained cleaning plan and approve a reproducible export. The sandbox never accepts arbitrary Python, shell commands or SQL. The agent cannot choose its own permissions.
+Sieve turns CSV, JSON and Excel workbooks into reviewed, reproducible cleaned datasets. It combines local instruction planning with deterministic type-aware validation. Every proposed change is previewed; exports are replayed in an isolated worker and checked against the preview before approval.
 
-**Interface update 2.3** · Independent, single-host application
-
-Review the accepted and held counts in a proportional bar before approval. The two groups use separate files. The updated count overlaps the accepted rows and is excluded from the bar. Motion follows your device’s reduced-motion setting.
+The sandbox never accepts arbitrary Python, shell commands or SQL. Natural-language filters compile into a small typed rule language. SQL is generated as an export artifact; it is never executed by the application.
 
 ## Quick start
 
-Use Linux x86-64 or Ubuntu under WSL2, Python 3.12 with venv, and a current browser. The first install needs access to PyPI. All model weights, vocabulary files, fonts and icons used by the default workflow are bundled. No API key or JavaScript build step is required.
+Use Linux x86-64 or Ubuntu under WSL2, Python 3.12 with venv, and a current browser. The first install needs access to PyPI. Model weights, vocabulary files, fonts and icons for the default MiniLM workflow are bundled. No API key or JavaScript build step is required.
 
-The worker requires libseccomp.so.2. On Debian or Ubuntu install the libseccomp2 system package. If the filter cannot load the worker stops.
+The worker requires \`libseccomp.so.2\`. On Debian or Ubuntu install the \`libseccomp2\` system package. If the filter cannot load, the worker stops.
 
-From the extracted project folder run `bash start.sh` and open [the local app](http://127.0.0.1:8102). The script installs pinned dependencies into .venv and starts a demo server on loopback. Later starts verify the installed versions and reuse a matching environment without fetching packages. Demo workspaces use synthetic data, expire after one hour, and are erased at sign-out. Do not use them for anything you need to keep.
+From the extracted project folder run:
 
-For a persistent workspace, stop the demo with Ctrl+C and run the following commands in that same folder. The username is an example. Each account gets a separate private workspace.
+\`\`\`bash
+bash start.sh
+\`\`\`
 
-```bash
+Open [the local app](http://127.0.0.1:8102). The demo uses synthetic workspaces, expires after one hour and is erased at sign-out. Do not use a demo for data you need to keep.
+
+For a persistent workspace, stop the demo with Ctrl+C and run these commands in the same folder:
+
+\`\`\`bash
 source .venv/bin/activate
 python manage.py add shishir
 python manage.py run
-```
+\`\`\`
 
-Use a unique password of at least 12 characters. Regular mode disables guest access, including previously issued guest sessions. Use a persistent account for work you need to keep.
+The first persistent account is created as an administrator. Later accounts are members by default. Use a unique password of at least 12 characters.
 
-## Try it in under a minute
+## Import and data limits
 
-1. Inspect the synthetic contacts. Open **Held** to see duplicates, missing fields and malformed email addresses. Switch to **Accepted** to see what will change.
-2. Open the sliders to review the policy, or switch to Manual and choose the rules. Use **Replan** after changing an instruction. Source, accepted and held tabs each show eight records per page. Every result can be inspected before approval.
-3. Choose **Approve & run**. Download the accepted CSV, the held CSV and an audit JSON file. The sample should yield 9 accepted rows and 3 held rows.
-4. Try a new UTF-8 file using the upload button, drag and drop, or the pencil editor. You can select comma, semicolon or tab in the editor. Limits are 500,000 bytes, 10,000 records, 50 distinct header fields and up to 100 fields in a record. Records whose field count does not match the header are held for review. A field may contain up to 8,192 characters.
+Import \`.csv\`, \`.tsv\`, \`.json\` and \`.xlsx\` files by selecting or dropping them into the workspace. JSON accepts arrays of objects or arrays. Excel import reads the first worksheet; macro-enabled workbooks are rejected and formulas are never evaluated. A workbook is read as data, not opened in Excel.
 
-## How the agent works
+The default limits are 500,000 bytes per uploaded file, 10,000 data records, 50 unique header columns and 8,192 characters per cell. A malformed record can contain up to 100 fields so it can be held for inspection; accepted records must match the header width. The API request limit also accounts for JSON/base64 encoding.
 
-A restricted subprocess profiles the file. MiniLM compares the instruction to local policy examples, with explicit rules for field and duplicate constraints. The policy compiler emits a bounded sequence of typed operations. A dry run checks row accounting and postconditions. Review the actual proposed rules before approval. A local embedding classifier can misread negations or multiple goals.
+## Data quality pipeline
 
-**Strict** trims fields and holds incomplete rows. **Contacts** additionally lowercases email columns and checks basic syntax. It cannot establish address ownership or deliverability. **Preserve** allows blank cells. **Minimal** checks width and trims. Deduplication can use a full row, all email columns, or no key. The first match wins. No strategy guesses missing values. The order matters because normalizing case can reveal new duplicates.
+Sieve profiles the file and infers email, phone, date, numeric and categorical columns. Header mapping standardizes common variations such as \`E-Mail ID\` to \`email\`, \`Mobile Number\` to \`phone\`, and \`Full Name\` to \`name\`. Review the resulting schema mapping and column types in the proposed plan.
 
-A plan lasts ten minutes and is bound to the operator, source hash, delimiter, program and expected output digest. Approval reruns it in a fresh worker and verifies both exports. A single transaction consumes the plan and records the audit. New approval is necessary after editing the source. The worker has a three-second CPU limit, a five-second wall limit, a 192 MiB address-space limit and a Linux seccomp syscall allowlist. Restrictions start after loading trusted libraries and reject file opens and network sockets. No more than three workers run at once. This design only handles the supplied data language.
+The deterministic quality pass includes:
 
-Held records include their source record number, reason and original JSON array. CSV prefixes that may be interpreted as spreadsheet formulas, including negative signs, are escaped as text. Keep the original file. The service does not persist raw rows. It stores up to ten recent plans per account and up to 100 aggregate run reports, of which 30 appear in history. Exports exist in the current tab. Download them before reloading.
+- Dates normalized to ISO \`YYYY-MM-DD\`. The default interpretation for ambiguous slash dates is day/month/year; choose month/day/year in agent settings when appropriate. Unparseable dates are held.
+- Phone values have spaces, brackets and separators removed and are normalized to a plus-prefixed country code. Ten-digit Indian mobile numbers are normalized to \`+91\`; malformed numbers are held.
+- Names and place fields have repeated whitespace removed and are standardized to title case. Known city variants such as \`Hyd\` and \`Hydrabad\` map to \`Hyderabad\`.
+- Numeric columns accept common currency symbols, comma separators and percentage signs. Invalid numeric text is held. Domain checks flag age values outside 0–120, negative salaries/income and marks/percentages above 100; IQR bounds also flag statistical outliers when enough values are present.
+- Fuzzy duplicate detection checks similar names sharing a normalized phone number. Exact-row and email-key deduplication remain available through the existing policy controls.
+- Missing values can be left unchanged, held for review, or filled per column using mean, median, mode or \`Unknown\`. Mean and median require numeric columns. Review the selected strategy before approval.
+- Natural-language conditions such as “remove rows where age is below 18” are converted to typed predicates. Matching rows are held with a reason rather than destructively deleted.
 
-## Optional model planner
+Type inference and schema mapping are heuristic; inspect them on important datasets. A date such as \`01/02/2026\` is inherently ambiguous without a locale choice. Fuzzy matching can produce false positives for people with similar names and shared phone numbers, so held rows remain inspectable.
 
-To use an existing trusted local Ollama server, set OLLAMA_URL to its base address and OLLAMA_MODEL to an installed model supporting structured output. The default model name is qwen2.5:3b. Restart, sign into a persistent account and select Ollama under agent settings. The server receives the instruction and aggregate profiling statistics, not raw rows or column names. Never put sensitive customer data into an instruction. The model can propose only a validated policy. Explicit constraints for duplicate handling and missing fields take precedence where recognized. The UI discloses adjustments to the model suggestion. If inference fails, replan with MiniLM. The demo keeps this remote option disabled.
+The original Strict, Contacts, Preserve and Minimal policies remain available. They still control completeness, email validation, whitespace and exact/email deduplication. The advanced quality pass runs before these policy operations.
 
-## Inspect and correct a row
+## Review, exports and audit
 
-**Find** searches the current tab, including values, record numbers and any displayed reason. Select a row or its number to see full fields. Updated records show the original and proposed values side by side.
+The workflow is preview → review → approve → replay → export. A preview is bound to the original file, format, delimiter and cleaning settings and expires after ten minutes. Approval reruns the selected program in a fresh worker and compares the output fingerprint. Editing the source invalidates the prior review.
 
-Open the held record for Leo Chen. Choose **Correct a field**, enter a valid address and select **Apply and review**. A restricted worker replaces one cell, verifies all other records and expires the previous approval. The correction affects your working copy. Approve the new preview before exporting. Use the source editor for records with too many or too few columns. Record numbers count logical CSV rows including the header, so a quoted newline keeps its record number.
+After approval, download:
 
-Email keys compare case-insensitively. If the policy allows blanks, a record missing any part of an email key stays distinct. Recognized address headers include Email, Work Email and Email Address. Voicemail and Email Status are ignored. The local planner combines profiling and preview in one isolated worker. Approval starts a separate replay.
+- Accepted CSV and held-row CSV.
+- Accepted Excel workbook (\`.xlsx\`) and JSON.
+- SQL \`INSERT\` statements. These are generated text; Sieve does not connect to a target database or execute the statements.
+- A PDF quality report with completeness, invalid and duplicate counts, and before/after summaries.
+- An audit JSON record.
 
-## API examples
+Spreadsheet-formula prefixes are escaped in CSV output. Enable PII masking to mask Aadhaar, PAN, phone and email values in accepted and held exports, including Excel, JSON and SQL exports. The browser preview remains a review surface and may show original values; protect access to the workspace accordingly.
 
-POST /api with {"action":"plan","raw":"name,city\nRia, Pune\nRia,Pune","goal":"Clean the entire spreadsheet"}. Inspect the policy and trace. Then send {"action":"approve","raw":"name,city\nRia, Pune\nRia,Pune","ref":"PLAN_ID"}. Send the same delimiter on both calls. Response fields clean and rejects are complete export strings. Use {"action":"list"} for audit history. To correct a cell before approval, use action amend with the same ref, raw and delimiter plus record, column and value. The first data record is 2 and the first column is 0. Submit the resulting raw text for a fresh plan. The previous ref expires on a successful edit.
+## AI planner evaluation
 
-For scripted requests, run `python manage.py token shishir` in the activated environment. Use the resulting secret only in the HTTP Authorization header as a Bearer token. Set Content-Type to application/json. Tokens expire after 24 hours. See [operations](OPERATIONS.md) for account recovery, backups and deployment.
+MiniLM is the default local instruction planner. Ollama can be configured for persistent accounts; it receives the instruction and aggregate profiling information, not raw records or column names. The deterministic compiler validates the model's policy and explicit recognized constraints take precedence.
+
+The repository includes \`evaluation_cases.json\` with 120 labelled planner cases across policy strategies and duplicate modes. Run:
+
+\`\`\`bash
+python evaluate.py
+\`\`\`
+
+To compare with a trusted local Ollama instance:
+
+\`\`\`bash
+OLLAMA_URL=http://127.0.0.1:11434 OLLAMA_MODEL=qwen2.5:3b python evaluate.py
+\`\`\`
+
+The script reports measured accuracy, split results and per-case predictions in \`evaluation_results.json\`. Ollama results are reported as unavailable when no server is configured; no accuracy figures are assumed. The benchmark set is a project evaluation set, not an independent external validation.
+
+## Roles, weekly cleaning and versions
+
+Persistent accounts use two roles. Members can upload files and prepare cleaning previews. Administrators can review the pending queue and approve exports. The first persistent account is administrator; subsequent accounts are members. From the trusted server shell, use \`python manage.py promote USER\` or \`python manage.py demote USER\` to change roles. The last persistent administrator cannot be demoted.
+
+Administrators can save a reviewed policy as a weekly schedule. Members can queue a new CSV, JSON or Excel file for that policy. Scheduled uploads are temporarily stored in SQLite until the next weekly run, then their raw content is cleared after success or failure. The scheduler runs inside the single application process; keep one Sieve application process per database and do not run multiple replicas against the same database.
+
+Each approved cleaned CSV is saved as a version for its uploader. The Versions view can restore a prior version as a new download; it does not overwrite the current browser file. Sieve retains the latest 50 versions and 100 audit runs per workspace. Normal interactive previews do not persist raw uploads. Scheduled uploads are the explicit exception because the weekly worker needs the source file after the browser session ends.
+
+## Security model and retention
+
+A restricted subprocess profiles, previews and replays data. It has a three-second CPU limit, five-second wall limit, 192 MiB address-space limit and a Linux seccomp syscall allowlist. It cannot open files or create network sockets after trusted libraries are loaded. No more than three workers run at once.
+
+Persistent account passwords use Argon2id. Sessions use HttpOnly SameSite=Strict cookies and server-side token digests. Each workspace has a separate owner ID in the database. The application uses local SQLite storage; it does not encrypt database contents itself. Use encrypted disks and access-controlled encrypted backups. Treat the database and backups as sensitive, especially when scheduled uploads are enabled.
+
+## API
+
+The main endpoint is \`POST /api\`. For example:
+
+\`\`\`json
+{
+  "action": "plan",
+  "raw": "Name,Age\\nAsha,17\\nBala,21",
+  "format": "csv",
+  "goal": "remove rows where age is below 18",
+  "quality_options": {
+    "map_schema": true,
+    "date_order": "dmy",
+    "mask_pii": true,
+    "missing": {"age": "leave"}
+  }
+}
+\`\`\`
+
+Inspect the returned policy, inferred types, schema mapping and held rows before approval. Then submit the exact same \`raw\` source and \`ref\` with \`action: "approve"\`. The server reuses the saved format and settings, so a browser cannot change the cleaning configuration after preview. Members cannot approve their own exports.
+
+Use \`{"action":"list"}\` for run history, \`{"action":"pending"}\` for the administrator queue, \`{"action":"versions"}\` for saved dataset versions and \`{"action":"schedules"}\` for weekly policies. Scheduled upload requires explicit consent to temporary server-side storage.
+
+For scripted requests, run \`python manage.py token USER\` in the activated environment. Send the resulting secret only in the HTTP Authorization header as a Bearer token. Tokens expire after 24 hours.
 
 ## Verification
 
-Run the following in the activated environment. The tests and benchmark start with disposable databases.
+Run in the activated environment:
 
-```bash
+\`\`\`bash
+python -m pip check
 python -m unittest -v
+python evaluate.py
 python benchmark.py
 python scale_check.py
-python evaluate.py
 python -m pip install playwright==1.62.0
 python -m playwright install chromium firefox
 python browser_check.py
 python layout_check.py
-```
+\`\`\`
 
-Set AXE to a local axe.min.js path before running the browser check to include automated accessibility scans. Browser checks exercise the main flow at desktop and mobile widths, check layout overflow at nine widths between 320 and 1440 CSS pixels, and use reduced motion on mobile.
+The tests use disposable databases and synthetic data. Browser checks exercise desktop/mobile flows, reduced motion and layout overflow. Set \`AXE\` to a local \`axe.min.js\` path to include the automated accessibility scan.
 
-The local model and deterministic constraints selected both expected settings on 20/20 small policy fixtures, with 12 development and 8 additional cases. The initial 12-case run missed two instructions about required fields. Release 2.2 was exercised against a running local Ollama instance with the default Qwen model. The instruction and aggregate statistics are sent to Ollama. Review the effective policy before approval. Use `python check_ollama.py` against a trusted local instance to repeat the integration test. Worker tests check denied file and socket operations, timeout recovery, formula escaping, multi-line cells, stale inputs and simultaneous approvals. These are targeted tests, not a sandbox certification.
+## Deployment status
 
-One local run measured a preview and approval of a 251-row CSV with one duplicate. With 2 concurrent clients and 24 completed scenarios, median elapsed time was 90.53 ms and the 95th percentile was 101.36 ms. These are loopback measurements after warm-up, including HTTP. They exclude network latency outside the test machine and are not a service guarantee.
-
-### Larger workload
-
-**Workload** · 6001-row CSV, profile, preview, verify and export
-
-Each version ran three times on the same host with the order reversed for the middle pair. Each run timed 12 sequential scenarios after one warm-up. The median of the three run medians was **392.69 ms for 2.0** and **271.96 ms for 2.1**. This includes loopback HTTP and response decoding. Startup, sample creation and browser rendering are excluded. See [the measurements](evidence/scale.json) for all runs. To repeat the comparison, run the bundled scale_check.py from each version using the same dependencies and machine.
-
-Historical 2.1 measurements are in [evidence](evidence/). See [release verification](VERIFICATION.md) for the 2.2 scope and remaining deployment checks. See [operations](OPERATIONS.md) before handling live data.
+The project is designed for one Linux host, one application process, local SQLite and one dedicated origin. Production deployment, DNS and live HTTPS are not verified by the repository's current local test suite. For an IOMP demo on localhost, this does not block local use. See [OPERATIONS.md](OPERATIONS.md) before using live data or exposing the service.
