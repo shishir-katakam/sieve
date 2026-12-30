@@ -148,7 +148,7 @@ function fixField(id, original, held) {
       const previous = plan.ref;
       const column = Number(sel.value),
         value = field.value;
-      const res = await api("amend", { raw, delimiter, format: inputFormat, quality_options: qualityOptions, ref: previous, record: id, column, value });
+      const res = await api("amend", { raw, delimiter, format: inputFormat, goal: $("goal").value, quality_options: qualityOptions, ref: previous, record: id, column, value });
       if (plan?.ref !== previous) return;
       if (field.isConnected) dialog.close();
       replace(res.raw, name, delimiter, "csv", bytes(res.raw));
@@ -313,7 +313,7 @@ function draw() {
     $("approve").onclick = () =>
       task(async () => {
         const v = version;
-        const j = await api("approve", { raw, delimiter, format: inputFormat, quality_options: qualityOptions, ref: plan.ref });
+        const j = await api("approve", { raw, delimiter, format: inputFormat, goal: $("goal").value, quality_options: qualityOptions, ref: plan.ref });
         if (v !== version) return;
         report = j;
         plan.sample = [];
