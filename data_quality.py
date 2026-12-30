@@ -571,12 +571,14 @@ def mask_value(value, column=""):
         return (left[:1] + "***@" + domain) if sep else s
     if re.search(r"aadhaar|aadhar", column, re.I) or re.fullmatch(r"\d{4}[\s-]?\d{4}[\s-]?\d{4}", s):
         digits = re.sub(r"\D", "", s)
-        return "XXXX XXXX " + digits[-4:]
+        return "XXXX XXXX " + (digits[-4:] if len(digits) >= 4 else "****")
     if re.search(r"\bpan\b", column, re.I) or re.fullmatch(r"[A-Z]{5}\d{4}[A-Z]", s.upper()):
-        return s[:2] + "******" + s[-2:]
+        return s[:2] + "******" + s[-2:] if len(s) > 4 else "*" * max(8, len(s))
     if re.search(r"phone|mobile|contact", column, re.I) or re.fullmatch(r"\+?\d[\d\s().-]{6,}", s):
         digits = re.sub(r"\D", "", s)
-        return ("+" if s.startswith("+") else "") + ("*" * max(0, len(digits)-4)) + digits[-4:]
+        visible = digits[-4:] if len(digits) > 4 else ""
+        masked = ("*" * (len(digits) - len(visible))) + visible
+        return ("+" if s.startswith("+") else "") + masked
     return s
 
 def build_xlsx(headers, rows):
