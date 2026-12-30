@@ -268,7 +268,7 @@ def api(x: Input, a=Depends(user)):
         file_id = secrets.token_hex(12)
         with db(True) as c:
             c.execute(
-                "insert into scheduled_files values(?,?,?,?,?,?,?,?,?,'queued','{}')",
+                "insert into scheduled_files values(?,?,?,?,?,?,?,?,'queued','{}')",
                 (file_id, x.schedule_id, uid, x.filename[:128], x.format,
                  x.delimiter, x.raw, int(time.time())),
             )
@@ -414,3 +414,102 @@ def api(x: Input, a=Depends(user)):
         )
         runs = history(c, plan["owner"])
     return JSONResponse(dict(**report, audit=audit, version_id=version_id, runs=runs))
+
+
+def process_due_schedules():
+    now = int(time.time())
+    with db() as c:
+        due = c.execute(
+            "select * from schedules where enabled=1 and next_run<=? order by next_run limit 20",
+            (now,),
+        ).fetchall()
+    for schedule in due:
+        with db() as c:
+            files = c.execute(
+                "select * from scheduled_files where schedule_id=? and state='queued' order by created",
+                (schedule["id"],),
+            ).fetchall()
+        for item in files:
+            try:
+                job = Input(
+                    action="plan",
+                    raw=item["raw"],
+                    goal=schedule["goal"],
+                    format=item["format"],
+                    delimiter=item["delimiter"],
+                    quality_options=json.loads(schedule["quality_options"]),
+                    policy=Policy.model_validate_json(schedule["policy"]),
+                )
+                program = compile_policy(job.policy)
+                preview = sandbox(job, program, preview=True)
+                report = sandbox(job, program)
+                check(
+                    preview["fingerprint"] == report["fingerprint"],
+                    "Scheduled replay differed from its preview.",
+                    409,
+                )
+                finished = int(time.time())
+                audit_id = secrets.token_hex(16)
+                version_id = secrets.token_hex(12)
+                audit = dict(
+                    id=audit_id, at=finished, scheduled=True,
+                    schedule=schedule["name"], filename=item["filename"],
+                    policy=job.policy.model_dump(), **{
+                        k: report[k] for k in ("kept", "held", "changed", "trace")
+                    }, quality=report.get("quality", {}),
+                )
+                with db(True) as c:
+                    c.execute(
+                        "insert into runs values(?,?,?,?)",
+                        (audit_id, item["uploaded_by"], finished, json.dumps(audit)),
+                    )
+                    c.execute(
+                        "insert into versions values(?,?,?,?,?,?)",
+                        (version_id, item["uploaded_by"], finished,
+                         item["filename"] + " · scheduled", report["clean"],
+                         json.dumps(audit)),
+                    )
+                    c.execute(
+                        "update scheduled_files set raw='',state='completed',report=? where id=?",
+                        (json.dumps({
+                            "kept": report["kept"], "held": report["held"],
+                            "changed": report["changed"], "version_id": version_id,
+                            "audit_id": audit_id,
+                        }), item["id"]),
+                    )
+                    c.execute(
+                        "delete from runs where owner=? and rowid not in (select rowid from runs where owner=? order by rowid desc limit 100)",
+                        (item["uploaded_by"], item["uploaded_by"]),
+                    )
+                    c.execute(
+                        "delete from versions where owner=? and rowid not in (select rowid from versions where owner=? order by rowid desc limit 50)",
+                        (item["uploaded_by"], item["uploaded_by"]),
+                    )
+            except Exception as exc:
+                with db(True) as c:
+                    c.execute(
+                        "update scheduled_files set raw='',state='failed',report=? where id=?",
+                        (json.dumps({"error": str(exc)[:240]}), item["id"]),
+                    )
+        with db(True) as c:
+            c.execute(
+                "update schedules set last_run=?,next_run=? where id=?",
+                (int(time.time()), int(time.time()) + 7 * 24 * 60 * 60, schedule["id"]),
+            )
+
+
+def scheduler_loop():
+    while True:
+        try:
+            process_due_schedules()
+        except Exception:
+            import logging
+            logging.getLogger("uvicorn.error").exception("Sieve weekly scheduler failed")
+        time.sleep(30)
+
+
+if not getattr(app.state, "scheduler_started", False):
+    app.state.scheduler_started = True
+    threading.Thread(
+        target=scheduler_loop, name="sieve-weekly-cleaner", daemon=True
+    ).start()
