@@ -64,7 +64,7 @@ After approval, download:
 - A PDF quality report with completeness, invalid and duplicate counts, and before/after summaries.
 - An audit JSON record.
 
-Spreadsheet-formula prefixes are escaped in CSV output. Enable PII masking to mask Aadhaar, PAN, phone and email values in accepted and held exports, including Excel, JSON and SQL exports. The browser preview remains a review surface and may show original values; protect access to the workspace accordingly.
+Spreadsheet-formula prefixes are escaped in CSV output. Enable PII masking to mask Aadhaar, PAN, phone and email values in accepted-data CSV/Excel/JSON/SQL exports and the held-row CSV. The browser preview remains a review surface and may show original values; protect access to the workspace accordingly.
 
 ## AI planner evaluation
 
