@@ -283,8 +283,12 @@ def infer_types(headers, rows):
             kind = "email"
         elif re.search(r"phone|mobile|contact_no|telephone", key) or (
             vals
-            and not re.search(r"age|marks|score|salary|amount|price|count|quantity|year", key)
-            and sum(_phone(v) is not None for v in vals) / len(vals) >= .8
+            and not re.search(r"age|marks|score|salary|amount|price|count|quantity|year|date|dob|birth", key)
+            and sum(
+                _phone(v) is not None
+                and len(re.sub(r"\D", "", v)) >= 10
+                for v in vals
+            ) / len(vals) >= .8
         ):
             kind = "phone"
         elif re.search(r"date|dob|birth", key):
