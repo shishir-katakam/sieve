@@ -9,6 +9,7 @@ import datetime as dt
 import io
 import json
 import math
+import posixpath
 import re
 import statistics
 import zipfile
@@ -87,17 +88,49 @@ def _xlsx_read(raw):
     def xml(path):
         if path not in names:
             return None
-        return ET.fromstring(z.read(path))
+        payload = z.read(path)
+        if b"<!DOCTYPE" in payload.upper() or b"<!ENTITY" in payload.upper():
+            raise ValueError("Workbook XML entities and doctypes are not supported.")
+        return ET.fromstring(payload)
     ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
     ss_root = xml("xl/sharedStrings.xml")
     shared = []
     if ss_root is not None:
         for item in ss_root.findall("m:si", ns):
             shared.append("".join(t.text or "" for t in item.findall(".//m:t", ns)))
-    # Read the first worksheet; external links and formulas are never evaluated.
-    sheet = xml("xl/worksheets/sheet1.xml")
+    # Resolve the workbook's first visible sheet through its relationship ID.
+    workbook = xml("xl/workbook.xml")
+    rels = xml("xl/_rels/workbook.xml.rels")
+    sheet_path = "xl/worksheets/sheet1.xml"
+    if workbook is not None and rels is not None:
+        first_sheet = workbook.find(".//m:sheets/m:sheet", ns)
+        if first_sheet is not None:
+            rel_id = first_sheet.attrib.get(
+                "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+            )
+            for rel in list(rels):
+                if rel.attrib.get("Id") == rel_id:
+                    target = rel.attrib.get("Target", "")
+                    sheet_path = posixpath.normpath(
+                        target if target.startswith("xl/") else posixpath.join("xl", target)
+                    )
+                    break
+    sheet = xml(sheet_path)
     if sheet is None:
         raise ValueError("The workbook has no readable first worksheet.")
+    # Detect Excel date-style cells and turn their serial values into ISO dates.
+    date_style_indexes = set()
+    styles = xml("xl/styles.xml")
+    if styles is not None:
+        custom = {}
+        for fmt in styles.findall(".//m:numFmts/m:numFmt", ns):
+            if re.search(r"(?i)(y{2,4}|d{1,2}|m{1,2})", fmt.attrib.get("formatCode", "")):
+                custom[int(fmt.attrib.get("numFmtId", "0"))] = True
+        built_in = set(range(14, 23)) | {27, 30, 36, 45, 46, 47} | set(range(50, 59))
+        for index, xf in enumerate(styles.findall(".//m:cellXfs/m:xf", ns)):
+            numfmt = int(xf.attrib.get("numFmtId", "0"))
+            if numfmt in built_in or custom.get(numfmt):
+                date_style_indexes.add(index)
     matrix = []
     for row_el in sheet.findall(".//m:sheetData/m:row", ns):
         row = []
@@ -113,6 +146,7 @@ def _xlsx_read(raw):
             else:
                 v = cell.find("m:v", ns)
                 value = v.text if v is not None and v.text is not None else ""
+                style = int(cell.attrib.get("s", "0"))
                 if kind == "s" and value:
                     try:
                         value = shared[int(value)]
@@ -120,6 +154,12 @@ def _xlsx_read(raw):
                         raise ValueError("Workbook has an invalid shared-string reference.")
                 elif kind == "b":
                     value = "true" if value == "1" else "false"
+                elif style in date_style_indexes and value:
+                    try:
+                        serial = float(value)
+                        value = (dt.datetime(1899, 12, 30) + dt.timedelta(days=serial)).date().isoformat()
+                    except (ValueError, OverflowError):
+                        raise ValueError("Workbook contains an invalid Excel date serial.")
                 row[col] = value
         matrix.append(row)
         if len(matrix) > MAX_ROWS + 1:
@@ -351,7 +391,16 @@ def apply_dataset(headers, source_rows, options=None):
         elif strat == "median" and numeric_values.get(h):
             fill_values[h] = format(statistics.median(numeric_values[h]), ".12g")
         elif strat == "mode" and vals:
-            fill_values[h] = Counter(vals).most_common(1)[0][0]
+            mode_value = Counter(vals).most_common(1)[0][0]
+            if types[h] == "numeric":
+                parsed = _number(mode_value)
+                fill_values[h] = parsed[0] if parsed else None
+            elif types[h] == "date":
+                fill_values[h] = _date_value(mode_value)
+            elif types[h] == "phone":
+                fill_values[h] = _phone(mode_value)
+            else:
+                fill_values[h] = mode_value
         elif strat == "unknown":
             fill_values[h] = "Unknown"
         elif strat in ("mean", "median", "mode") and not vals:
@@ -597,10 +646,10 @@ def build_report_pdf(summary):
     offsets = [0]
     for i, obj in enumerate(objects, 1):
         offsets.append(len(pdf))
-        pdf.extend(("%d 0 obj\\n%s\nendobj\n" % (i, obj)).encode("cp1252"))
+        pdf.extend(("%d 0 obj\n%s\nendobj\n" % (i, obj)).encode("cp1252"))
     xref = len(pdf)
-    pdf.extend(("xref\\n0 %d\n0000000000 65535 f \n" % (len(objects)+1)).encode())
+    pdf.extend(("xref\n0 %d\n0000000000 65535 f \n" % (len(objects)+1)).encode())
     for off in offsets[1:]:
         pdf.extend(("%010d 00000 n \n" % off).encode())
-    pdf.extend(("trailer\\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\\n%%%%EOF" % (len(objects)+1, xref)).encode())
+    pdf.extend(("trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % (len(objects)+1, xref)).encode())
     return base64.b64encode(bytes(pdf)).decode("ascii")
