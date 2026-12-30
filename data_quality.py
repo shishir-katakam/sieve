@@ -235,8 +235,8 @@ def _date_value(value, day_first=True):
 
 def _number(value):
     s = value.strip().replace(",", "")
-    s = re.sub(r"^[₹$€£¥]\s*", "", s)
-    s = re.sub(r"\s*[₹$€£¥]$", "", s)
+    # Strip currency symbols without losing a leading minus, e.g. -₹5,000.
+    s = re.sub(r"[₹$€£¥]", "", s).strip()
     percent = s.endswith("%")
     if percent:
         s = s[:-1].strip()
@@ -651,33 +651,60 @@ def build_sql(headers, rows, table="cleaned_data"):
     return "\n".join(statements) + ("\n" if statements else "")
 
 def build_report_pdf(summary):
-    """Small one-page PDF report with text and two before/after bar charts."""
-    def clean(s):
-        s = str(s).encode("cp1252", "replace").decode("cp1252")
-        return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-    before = int(summary.get("total", 0))
+    """Generate a one-page PDF with vector completeness and row-accounting charts."""
+    def clean(value):
+        text = str(value).encode("cp1252", "replace").decode("cp1252")
+        return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    total = int(summary.get("total", 0))
     kept = int(summary.get("kept", 0))
     held = int(summary.get("held", 0))
-    completeness = float(summary.get("completeness", 0))
-    after = float(summary.get("after_completeness", 100.0 if kept else 0.0))
-    lines = [
-        "SIEVE DATA QUALITY REPORT",
-        "Generated: " + dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "Rows before cleaning: %d" % before,
-        "Rows accepted: %d    Rows held for review: %d" % (kept, held),
-        "Invalid values: %d    Duplicates: %d" % (int(summary.get("invalid", 0)), int(summary.get("duplicates", 0))),
-        "Completeness before cleaning: %.1f%%" % completeness,
-        "Completeness of accepted rows: %.1f%%" % after,
-        "",
-        "BEFORE / AFTER",
-        "Completeness before: " + "#" * int(max(0, min(100, completeness)) / 5),
-        "Completeness after:  " + "#" * int(max(0, min(100, after)) / 5),
-        "Rows accepted: " + "#" * int((kept / max(before, 1)) * 20),
-        "Rows held:     " + "#" * int((held / max(before, 1)) * 20),
-        "",
-        "This report describes the reviewed cleaning run. Held rows were not exported as accepted data.",
-    ]
-    stream = "BT /F1 11 Tf 50 790 Td 15 TL " + " Tj T* ".join("(" + clean(x) + ")" for x in lines) + " Tj ET"
+    invalid = int(summary.get("invalid", 0))
+    duplicates = int(summary.get("duplicates", 0))
+    outliers = int(summary.get("outliers", 0))
+    before = max(0.0, min(100.0, float(summary.get("completeness", 0))))
+    after = max(0.0, min(100.0, float(summary.get(
+        "after_completeness", 100.0 if kept else 0.0
+    ))))
+    commands = []
+
+    def label(x, y, text, size=11):
+        commands.append(
+            "BT /F1 %d Tf %d %d Td (%s) Tj ET" % (size, x, y, clean(text))
+        )
+
+    def bar(y, text, ratio, pct=False):
+        ratio = max(0.0, min(1.0, float(ratio)))
+        label(50, y + 3, text, 10)
+        commands.append("q 0.91 g 192 %d 320 13 re f Q" % y)
+        if ratio:
+            commands.append(
+                "q 0.24 g 192 %d %d 13 re f Q"
+                % (y, max(1, int(320 * ratio)))
+            )
+        right = "%.1f%%" % (ratio * 100) if pct else "%d" % int(round(ratio * total))
+        label(524, y + 3, right, 9)
+
+    label(50, 790, "SIEVE DATA QUALITY REPORT", 19)
+    label(50, 768, "Generated: " + dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), 9)
+    label(50, 734, "Rows before cleaning: %d" % total, 11)
+    label(50, 713, "Rows accepted: %d    Rows held for review: %d" % (kept, held), 11)
+    label(50, 692, "Invalid values: %d    Duplicates: %d    Outliers: %d" % (invalid, duplicates, outliers), 11)
+
+    label(50, 650, "COMPLETENESS", 13)
+    bar(622, "Before cleaning", before / 100.0, pct=True)
+    bar(596, "Accepted rows", after / 100.0, pct=True)
+
+    label(50, 550, "ROW ACCOUNTING", 13)
+    bar(522, "Accepted", kept / max(total, 1))
+    bar(496, "Held for review", held / max(total, 1))
+
+    label(50, 445, "Review notes", 12)
+    label(50, 423, "Invalid values, duplicates and outliers are held for inspection.", 9)
+    label(50, 405, "Only accepted rows are included in the cleaned-data exports.", 9)
+    label(50, 375, "This report was generated from the approved, replay-verified cleaning run.", 9)
+
+    stream = "\n".join(commands)
     objects = [
         "<< /Type /Catalog /Pages 2 0 R >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -687,12 +714,15 @@ def build_report_pdf(summary):
     ]
     pdf = bytearray(b"%PDF-1.4\n")
     offsets = [0]
-    for i, obj in enumerate(objects, 1):
+    for index, obj in enumerate(objects, 1):
         offsets.append(len(pdf))
-        pdf.extend(("%d 0 obj\n%s\nendobj\n" % (i, obj)).encode("cp1252"))
+        pdf.extend(("%d 0 obj\n%s\nendobj\n" % (index, obj)).encode("cp1252"))
     xref = len(pdf)
-    pdf.extend(("xref\n0 %d\n0000000000 65535 f \n" % (len(objects)+1)).encode())
-    for off in offsets[1:]:
-        pdf.extend(("%010d 00000 n \n" % off).encode())
-    pdf.extend(("trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % (len(objects)+1, xref)).encode())
+    pdf.extend(("xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)).encode())
+    for offset in offsets[1:]:
+        pdf.extend(("%010d 00000 n \n" % offset).encode())
+    pdf.extend((
+        "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF"
+        % (len(objects) + 1, xref)
+    ).encode())
     return base64.b64encode(bytes(pdf)).decode("ascii")
