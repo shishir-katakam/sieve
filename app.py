@@ -425,9 +425,14 @@ def api(x: Input, a=Depends(user)):
             409,
         )
         with db(True) as c:
-            c.execute(
+            claimed = c.execute(
                 "update plans set reviewed_by=?,reviewed_at=? where id=? and (reviewed_by is null or reviewed_by=?)",
                 (uid, int(time.time()), x.ref, uid),
+            ).rowcount
+            check(
+                claimed == 1,
+                "Another administrator has already taken this review.",
+                409,
             )
         profile = preview["profile"]
         review = preview["review"]
