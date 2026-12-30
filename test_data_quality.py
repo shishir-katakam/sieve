@@ -124,6 +124,18 @@ class DataQualityTests(unittest.TestCase):
         )
         self.assertEqual(review_held[4], "Missing value requires review: city")
 
+    def test_missing_settings_from_previous_schema_are_ignored(self):
+        headers = ["name", "city"]
+        rows = {2: ("Asha", "Hyd"), 3: ("Bala", "Pune")}
+        _, cleaned, held, _, _ = apply_dataset(
+            headers,
+            rows,
+            {"missing": {"product": "leave", "units": "mean", "city": "mode"}},
+        )
+        self.assertEqual(cleaned[2][1], "Hyderabad")
+        self.assertEqual(cleaned[3][1], "Pune")
+        self.assertFalse(held)
+
     def test_unknown_fill_is_safe_for_numeric_outlier_checks(self):
         headers = ["age"]
         rows = {2: ("20",), 3: ("21",), 4: ("22",), 5: ("",)}
