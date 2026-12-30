@@ -347,6 +347,10 @@ def execute_quality(header, rows, program, options, preview=False):
     all_held.update({item[0]: item[1] for item in core["rejected"]})
     final_rows = [item[2:] for item in core["accepted"]]
     ids = [item[0] for item in core["accepted"]]
+    core["changed"] = sum(
+        tuple(row) != original_rows[rid]
+        for rid, row in zip(ids, final_rows)
+    )
     invalid = sum(1 for reason in all_held.values() if str(reason).startswith("Invalid"))
     duplicates = sum(1 for reason in all_held.values() if "duplicate" in str(reason).casefold())
     core["held"] = len(all_held)
