@@ -73,6 +73,16 @@ class DataQualityTests(unittest.TestCase):
         _, _, marks_held, _, _ = apply_dataset(headers, marks_rows, {})
         self.assertEqual(marks_held[5], "Outlier: marks")
 
+    def test_adjacent_transposition_is_detected_as_fuzzy_duplicate(self):
+        headers = ["name", "phone"]
+        rows = {
+            2: ("Rahul Sharma", "+91 98765 43210"),
+            3: ("Rahul Shrama", "9876543210"),
+        }
+        _, cleaned, held, _, _ = apply_dataset(headers, rows, {})
+        self.assertIn(2, cleaned)
+        self.assertEqual(held[3], "Fuzzy duplicate (same phone)")
+
     def test_invalid_phone_is_held_and_indian_prefix_is_normalized(self):
         headers = ["name", "phone"]
         rows = {2: ("Asha", "98765 43210"), 3: ("Bala", "12345")}
@@ -87,6 +97,7 @@ class DataQualityTests(unittest.TestCase):
         self.assertEqual(types["E-Mail ID"], "email")
         self.assertEqual(types["Email opt-in"], "categorical")
         self.assertEqual(types["Phone Number"], "phone")
+        self.assertEqual(infer_types(["contact"], [("9876543210",), ("9123456789",)])["contact"], "phone")
         self.assertEqual(types["DOB"], "date")
         self.assertEqual(types["Age"], "numeric")
 
