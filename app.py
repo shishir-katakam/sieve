@@ -367,6 +367,36 @@ def api(x: Input, a=Depends(user)):
             ms=round((time.monotonic() - start) * 1000),
         ))
 
+    # The administrator can review a member's plan, but only with the exact
+    # original file. Its content is deliberately not stored in the database.
+    with db() as c:
+        plan = c.execute(
+            """select * from plans
+               where id=? and (
+                 owner=? or (
+                   ?='admin' and exists (
+                     select 1 from accounts where accounts.id=plans.owner
+                       and accounts.expires is null
+                   )
+                 )
+               )""",
+            (x.ref, uid, role),
+        ).fetchone()
+    check(
+        plan and plan["expires"] >= time.time(),
+        "Plan expired, already used or not available to this account.",
+        409,
+    )
+    if x.action == "amend":
+        check(plan["owner"] == uid, "Only the uploader can amend this review.", 403)
+    if x.action == "approve":
+        check(role == "admin", "A workspace administrator must approve exports.", 403)
+        check(
+            plan["reviewed_by"] == uid,
+            "Inspect the pending dataset preview before approving this export.",
+            403,
+        )
+
     # Administrator review reruns the exact stored policy against the original
     # upload. Only the reviewer who produced this preview can approve it.
     if x.action == "review":
@@ -425,35 +455,6 @@ def api(x: Input, a=Depends(user)):
             ms=round((time.monotonic() - start) * 1000),
         ))
 
-    # The administrator can review a member's plan, but only with the exact
-    # original file. Its content is deliberately not stored in the database.
-    with db() as c:
-        plan = c.execute(
-            """select * from plans
-               where id=? and (
-                 owner=? or (
-                   ?='admin' and exists (
-                     select 1 from accounts where accounts.id=plans.owner
-                       and accounts.expires is null
-                   )
-                 )
-               )""",
-            (x.ref, uid, role),
-        ).fetchone()
-    check(
-        plan and plan["expires"] >= time.time(),
-        "Plan expired, already used or not available to this account.",
-        409,
-    )
-    if x.action == "amend":
-        check(plan["owner"] == uid, "Only the uploader can amend this review.", 403)
-    if x.action == "approve":
-        check(role == "admin", "A workspace administrator must approve exports.", 403)
-        check(
-            plan["reviewed_by"] == uid,
-            "Inspect the pending dataset preview before approving this export.",
-            403,
-        )
 
     # Replay settings come from the saved plan, never from a mutable browser form.
     x.goal = plan["goal"]
