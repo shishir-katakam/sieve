@@ -265,8 +265,11 @@ def api(x: Input, a=Depends(user)):
 
     if x.action == "scheduled_upload":
         check(x.store_ack, "Confirm temporary server storage before queueing this file.")
-        check(x.raw and len(x.raw.encode()) <= 1000000 and "\0" not in x.raw,
-              "Choose a nonempty file up to 1,000,000 encoded characters.")
+        max_input = 667000 if x.format == "xlsx" else 500000
+        check(
+            x.raw and len(x.raw.encode()) <= max_input and "\0" not in x.raw,
+            "Choose a nonempty file within the 500 KB upload limit.",
+        )
         with db() as c:
             schedule = c.execute(
                 "select id from schedules where id=? and enabled=1", (x.schedule_id,)
@@ -295,8 +298,10 @@ def api(x: Input, a=Depends(user)):
                     message="File queued for the next weekly run. The original upload is stored until processing.")
 
     check(
-        x.raw and len(x.raw.encode()) <= 1000000 and "\0" not in x.raw,
-        "Choose a nonempty file up to 1,000,000 encoded characters.",
+        x.raw
+        and len(x.raw.encode()) <= (667000 if x.format == "xlsx" else 500000)
+        and "\0" not in x.raw,
+        "Choose a nonempty file within the 500 KB upload limit.",
     )
     start = time.monotonic()
 
