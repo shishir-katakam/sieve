@@ -156,7 +156,8 @@ def api(x: Input, a=Depends(user)):
                           plans.expires,plans.policy,plans.goal,plans.format,
                           plans.delimiter,plans.quality_options
                    from plans join accounts on accounts.id=plans.owner
-                   where plans.expires>=? order by plans.rowid asc limit 100""",
+                   where plans.expires>=? and accounts.expires is null
+                   order by plans.rowid asc limit 100""",
                 (time.time(),),
             ).fetchall()
         return dict(pending=[
@@ -267,6 +268,16 @@ def api(x: Input, a=Depends(user)):
         sandbox(x)
         file_id = secrets.token_hex(12)
         with db(True) as c:
+            queued = c.execute(
+                """select count(*) as n,coalesce(sum(length(raw)),0) as bytes
+                   from scheduled_files where uploaded_by=? and state='queued'""",
+                (uid,),
+            ).fetchone()
+            check(
+                queued["n"] < 10 and queued["bytes"] + len(x.raw.encode()) <= 5000000,
+                "Limit your workspace to 10 queued files and 5 MB of queued uploads.",
+                413,
+            )
             c.execute(
                 "insert into scheduled_files values(?,?,?,?,?,?,?,?,'queued','{}')",
                 (file_id, x.schedule_id, uid, x.filename[:128], x.format,
