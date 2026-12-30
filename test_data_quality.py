@@ -137,7 +137,7 @@ class DataQualityTests(unittest.TestCase):
     def test_pii_masking(self):
         self.assertEqual(mask_value("1234 5678 9012", "aadhaar"), "XXXX XXXX 9012")
         self.assertEqual(mask_value("ABCDE1234F", "pan"), "AB******4F")
-        self.assertEqual(mask_value("+919876543210", "phone"), "+**********3210")
+        self.assertEqual(mask_value("+919876543210", "phone"), "+********3210")
         self.assertEqual(mask_value("alice@example.com", "email"), "a***@example.com")
 
     def test_json_import_and_exportable_rows(self):
