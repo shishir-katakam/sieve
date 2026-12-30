@@ -31,6 +31,7 @@ let raw = example,
   page = 0,
   ollama = false,
   dirty = false,
+  adminPending = null,
   version = 0;
 const steps = {
   shape: "Check column count",
@@ -310,7 +311,9 @@ function draw() {
     $("actions").innerHTML =
       btn("approve", "Approve & run", "play", "primary") +
       "<small>Review the preview first. Approval expires in 10 min.</small>";
-    $("approve").onclick = () =>
+    if (account?.role === "member") {
+      $("actions").innerHTML = "<p>Your review is saved and waiting for a workspace administrator to approve the export.</p><small>Members can upload and prepare previews; only administrators can approve exports.</small>";
+    } else $("approve").onclick = () =>
       task(async () => {
         const v = version;
         const j = await api("approve", { raw, delimiter, format: inputFormat, goal: $("goal").value, quality_options: qualityOptions, ref: plan.ref });
@@ -397,7 +400,8 @@ async function load(f) {
     }
   }
   replace(decoded, f.name, lower.endsWith(".tsv") ? "\t" : ",", fmt, f.size);
-  await propose(!policy && engine === "minilm" && $("goal").value === $("goal").defaultValue);
+  if (adminPending) await approvePendingFile();
+  else await propose(!policy && engine === "minilm" && $("goal").value === $("goal").defaultValue);
 }
 function settings() {
   const inferred = plan?.quality?.types || {};
@@ -452,6 +456,66 @@ function settings() {
       await propose();
     });
 }
+
+async function approvePendingFile() {
+  const pending = adminPending;
+  if (!pending) return;
+  const result = await api("approve", { raw, ref: pending.ref });
+  adminPending = null;
+  report = result;
+  plan = { policy: pending.policy, trace: result.trace, quality: result.quality };
+  headers = Object.keys(result.quality?.types || {});
+  const acceptedRows = (result.accepted || []).map((row) => [row[0], ...row.slice(2)]);
+  const heldRows = (result.rejected || []).map((row) => [row[0], ...row.slice(2)]);
+  source = [...acceptedRows, ...heldRows].sort((a, b) => a[0] - b[0]);
+  flagged = new Map((result.rejected || []).map((row) => [row[0], row[1]]));
+  updates = new Map((result.accepted || []).filter((row) => row[1] === "Updated").map((row) => [row[0], row.slice(2)]));
+  runs = result.runs || runs;
+  clearSearch();
+  tab = "Accepted";
+  page = 0;
+  draw();
+  note("Member dataset approved and versioned");
+}
+async function showPendingReviews() {
+  const data = await api("pending");
+  const list = data.pending || [];
+  modal(
+    "Pending administrator reviews",
+    list.length ? list.map((p, i) =>
+      \`<div class="between"><div><strong>\${esc(p.owner)} · \${esc(p.format.toUpperCase())}</strong><p>\${esc(p.policy.strategy)} · \${esc(p.policy.dedup)} · expires \${new Date(p.expires * 1000).toLocaleTimeString()}</p><small>\${esc(p.goal)}</small></div><button data-pending="\${i}" class="outline">Review file</button></div>\`
+    ).join("") : "<p>No pending approvals.</p>",
+    true
+  );
+  $("content").querySelectorAll("[data-pending]").forEach((button) => {
+    button.onclick = () => {
+      adminPending = list[Number(button.dataset.pending)];
+      dialog.close();
+      note("Select the exact original file uploaded by " + adminPending.owner + " to approve this review.");
+      $("file").click();
+    };
+  });
+}
+async function showVersions() {
+  const data = await api("versions");
+  const versions = data.versions || [];
+  modal(
+    "Cleaned dataset versions",
+    versions.length ? versions.map((v, i) =>
+      \`<div class="between"><div><strong>\${esc(v.filename)}</strong><p>\${new Date(v.created * 1000).toLocaleString()}</p><small>\${v.summary.kept ?? "—"} accepted · \${v.summary.held ?? "—"} held</small></div><button data-version="\${esc(v.id)}" class="outline">Rollback</button></div>\`
+    ).join("") : "<p>Approved datasets are saved here. Rollback downloads a prior accepted CSV as a new copy.</p>",
+    true
+  );
+  $("content").querySelectorAll("[data-version]").forEach((button) => {
+    button.onclick = () => task(async () => {
+      const restored = await api("rollback", { ref: button.dataset.version });
+      download(restored.filename.replace(/[^a-zA-Z0-9._-]/g, "_"), restored.clean, "text/csv");
+      dialog.close();
+      note("Previous version restored as a download. Your current file was not overwritten.");
+    }, button);
+  });
+}
+
 function artwork() {
   const cv = $("dots"),
     c = cv.getContext("2d");
@@ -516,6 +580,9 @@ async function init() {
   const state = await api("list");
   runs = state.runs;
   ollama = state.ollama;
+  $("pending").hidden = state.role !== "admin";
+  $("pending").onclick = () => task(showPendingReviews);
+  $("versions").onclick = () => task(showVersions);
   $("table").onclick = (e) => {
     const row = e.target.closest("tr[data-record]");
     if (row && window.getSelection()?.isCollapsed !== false)
@@ -609,7 +676,7 @@ async function init() {
   $("help").onclick = () =>
     modal(
       "How it works",
-      "<p>Import or drop a UTF-8 CSV under 500 KB with up to 10,000 rows and 50 unique headers. Use Edit to paste data or change the delimiter.</p><p>The agent selects from bounded tools. Tap a row to compare original and proposed fields. Find searches the selected tab. Review the steps and affected counts, then approve the exact file. The isolated worker repeats the plan and checks both exports against the preview.</p><p>Blank values, email case and duplicates depend on your selected policy. Held rows retain the original fields as JSON. Spreadsheet formula prefixes, including minus signs, are escaped as text. Keep your original file.</p>",
+      "<p>Import CSV, JSON or Excel (.xlsx) files up to 500 KB with up to 10,000 rows and 50 unique headers. Use Edit to paste CSV or change the delimiter.</p><p>Dates, phones, numeric fields, city/name formatting, fuzzy duplicates and IQR outliers are reviewed before export. Column types are inferred and missing values can be configured per column.</p><p>The agent selects from bounded tools. Tap a row to compare original and proposed fields. Find searches the selected tab. Review the steps and affected counts, then approve the exact file. The isolated worker repeats the plan and checks both exports against the preview.</p><p>Blank values, email case and duplicates depend on your selected policy. Held rows retain the original fields as JSON. Spreadsheet formula prefixes, including minus signs, are escaped as text. Keep your original file.</p>",
     );
   $("upload").onclick = () => $("file").click();
   $("file").onchange = (e) => {
