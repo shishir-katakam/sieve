@@ -354,6 +354,8 @@ def apply_dataset(headers, source_rows, options=None):
             fill_values[h] = Counter(vals).most_common(1)[0][0]
         elif strat == "unknown":
             fill_values[h] = "Unknown"
+        elif strat in ("mean", "median", "mode") and not vals:
+            fill_values[h] = None
     # IQR bounds are computed only with at least four usable values.
     outlier_bounds = {}
     for h, vals in numeric_values.items():
@@ -421,10 +423,10 @@ def apply_dataset(headers, source_rows, options=None):
         for h, strat in strategies.items():
             i = indices[h]
             if not values[i].strip():
-                if strat == "review":
+                if strat == "review" or (strat in ("mean", "median", "mode") and not fill_values.get(h)):
                     reason = "Missing value requires review: " + h
                     break
-                if strat in fill_values:
+                if h in fill_values and fill_values[h] is not None:
                     values[i] = fill_values[h]
         if reason:
             held[row_id] = reason
@@ -565,7 +567,7 @@ def build_report_pdf(summary):
     kept = int(summary.get("kept", 0))
     held = int(summary.get("held", 0))
     completeness = float(summary.get("completeness", 0))
-    after = 100.0 if kept else 0.0
+    after = float(summary.get("after_completeness", 100.0 if kept else 0.0))
     lines = [
         "SIEVE DATA QUALITY REPORT",
         "Generated: " + dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
