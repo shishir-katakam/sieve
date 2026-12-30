@@ -334,7 +334,7 @@ def execute_quality(header, rows, program, options, preview=False):
         [[mask_value(v, new_header[i]) for i, v in enumerate(row)] for row in final_rows]
         if pii else final_rows
     )
-    core["clean"] = _csv_text(new_header, export_rows)
+    core["clean"] = csvout(new_header, export_rows)
     core["exports"] = dict(
         xlsx=build_xlsx(new_header, export_rows),
         json=json.dumps(
