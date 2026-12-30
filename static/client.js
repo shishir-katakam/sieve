@@ -41,6 +41,12 @@ const steps = {
   email: "Check email format",
   unique: "Keep the first occurrence",
   trim: "Trim surrounding spaces",
+  type_inference: "Infer column types",
+  normalization: "Normalize values",
+  outlier_detection: "Detect numeric outliers",
+  fuzzy_duplicates: "Find fuzzy duplicates",
+  missing_values: "Handle missing values",
+  typed_rules: "Apply typed filters",
 };
 const bytes = (text) => new TextEncoder().encode(text).length;
 function updateFile() {
