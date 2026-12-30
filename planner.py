@@ -87,7 +87,7 @@ def suggest(goal, profile, engine, *, trace=None):
     if re.search(r"only (?:trim|tidy)|(?:trim|strip) .*spaces? only", text):
         strategy = "minimal"
     elif re.search(
-        r"(?:remove|discard|drop|get rid of|exclude|reject|hold) [^.,;]{0,30}(?:unanswered|null|incomplete|missing|blank|empty)|(?:require|need) (?:all|every) (?:columns?|fields?)",
+        r"(?:remove|discard|drop|get rid of|exclude|reject|hold) [^.,;]{0,30}(?:unanswered|null|incomplete|missing|blank|empty)|(?:require|need) (?:all|every) (?:columns?|fields?)|require every (?:field|column)\\b",
         text,
     ) and not re.search(r"\b(?:not|don.t) (?:remove|drop|discard)", text):
         strategy = "strict"
@@ -100,7 +100,7 @@ def suggest(goal, profile, engine, *, trace=None):
         strategy = "contacts"
 
     if (
-        re.search(r"(validate|lowercase|normalize) e-?mail", text)
+        re.search(r"(?:validat\\w*|lowercase|normaliz\\w*|standardiz\\w*) e-?mail", text)
         and strategy != "minimal"
     ):
         strategy = "contacts"
