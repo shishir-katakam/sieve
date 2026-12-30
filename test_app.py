@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -516,6 +517,41 @@ class ExpandedPlatform(unittest.TestCase):
         self.assertIn(approved["version_id"], [item["id"] for item in versions["versions"]])
         restored = good(member, "rollback", ref=approved["version_id"])
         self.assertEqual(restored["clean"], approved["clean"])
+
+    def test_pii_masks_accepted_and_held_export_artifacts(self):
+        c = client(False)
+        raw = (
+            "name,email,phone,aadhaar,pan\n"
+            "Asha,ASHA@example.com,+91 98765 43210,123456789012,ABCDE1234F\n"
+            "Bad,bad@example.com,123,234567890123,XYZDE4321A"
+        )
+        options = dict(
+            raw=raw,
+            goal="Keep all rows and keep duplicates",
+            policy={"strategy": "preserve", "dedup": "none"},
+            quality_options={"map_schema": True, "mask_pii": True, "missing": {}},
+        )
+        preview = good(c, "plan", **options)
+        self.assertEqual(preview["held"], 1)
+        result = good(c, "approve", raw=raw, ref=preview["ref"])
+        artifacts = [
+            result["clean"],
+            result["rejects"],
+            result["exports"]["json"],
+            result["exports"]["sql"],
+            base64.b64decode(result["exports"]["xlsx"]).decode("utf-8", errors="ignore"),
+        ]
+        forbidden = [
+            "ASHA@example.com", "+91 98765 43210", "123456789012",
+            "ABCDE1234F", "bad@example.com", "234567890123", "XYZDE4321A",
+        ]
+        for artifact in artifacts:
+            for value in forbidden:
+                self.assertNotIn(value, artifact)
+        self.assertIn("a***@example.com", result["clean"])
+        self.assertIn("XXXX XXXX 9012", result["clean"])
+        self.assertIn("AB******4F", result["clean"])
+        self.assertIn("***", result["rejects"])
 
     def test_weekly_schedule_queues_and_runs_files(self):
         admin = client(False)
