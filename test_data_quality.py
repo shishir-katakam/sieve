@@ -174,6 +174,8 @@ class DataQualityTests(unittest.TestCase):
         self.assertIn("'O''Brien'", sql)
         self.assertIn('"notes_drop_table"', sql)
         self.assertIn('INSERT INTO "cleaned_data"', sql)
+        collision = build_sql(["city-name", "city name"], [["Hyd", "Pune"]])
+        self.assertIn('"city_name", "city_name_2"', collision)
 
     def test_pdf_report_has_a_valid_pdf_header_and_xref(self):
         encoded = build_report_pdf({
