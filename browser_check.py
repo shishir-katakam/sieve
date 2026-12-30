@@ -23,6 +23,9 @@ def exercise(p):
     def text(id, s):
         expect(p.locator("#" + id)).to_contain_text(s)
 
+    def idle():
+        p.wait_for_function("document.body.dataset.busy !== 'true'")
+
     p.wait_for_selector("#approve")
     text("report", "Deduplicate by email")
     c('[aria-label="Inspect row 2"]')
@@ -74,7 +77,9 @@ def exercise(p):
     text("report", "Keep the first")
     c("#approve")
     p.wait_for_selector("#clean")
+    idle()
     text("table", "apple")
+    idle()
     c("#sample")
     text("filename", "contacts.csv")
     p.wait_for_selector("#approve")
@@ -171,6 +176,20 @@ def run():
                     errors = []
                     page.on("pageerror", lambda ex: errors.append(str(ex)))
                     page.set_default_timeout(11000)
+                    def report_api_failure(response):
+                        if response.url.endswith("/api") and response.status >= 400:
+                            try:
+                                action = response.request.post_data_json.get("action")
+                            except Exception:
+                                action = "unknown"
+                            print(
+                                "SIEVE_API_FAILURE",
+                                action,
+                                response.status,
+                                response.text(),
+                                flush=True,
+                            )
+                    page.on("response", report_api_failure)
                     page.goto(url)
                     page.wait_for_selector("#approve")
                     page.wait_for_timeout(650)

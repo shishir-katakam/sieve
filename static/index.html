@@ -20,6 +20,18 @@
           Sieve
         </div>
         <div class="row">
+          <button class="flat" id="pending" aria-label="Pending reviews" hidden>
+            <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#clipboard-check" /></svg>
+            <span class="desktop">Review queue</span>
+          </button>
+          <button class="flat" id="weekly" aria-label="Weekly cleaning">
+            <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#calendar-clock" /></svg>
+            <span class="desktop">Weekly runs</span>
+          </button>
+          <button class="flat" id="versions" aria-label="Dataset versions">
+            <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#history" /></svg>
+            <span class="desktop">Versions</span>
+          </button>
           <button class="flat" id="runs" aria-label="Run history">
             <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#history" /></svg>
             <span class="desktop">Run history</span>
@@ -37,7 +49,7 @@
         <div class="headline">
           <div class="mono eyebrow">
             <i></i>
-            CSV WORKSPACE
+            DATA QUALITY WORKSPACE
           </div>
           <h1>
             Import lab
@@ -62,10 +74,10 @@
                   <small id="bytes"></small>
                 </div>
               </div>
-              <input type="file" accept=".csv,.tsv,text/csv" hidden id="file" />
+              <input type="file" accept=".csv,.tsv,.json,.xlsx,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden id="file" />
               <button class="outline" id="upload">
                 <svg aria-hidden="true" class="icon"><use href="/static/icons.svg#upload" /></svg>
-                Import CSV
+                Import file
               </button>
             </div>
             <div class="between tabs">

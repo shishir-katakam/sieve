@@ -1,0 +1,1085 @@
+{
+  "description": "120 labelled policy-routing instruction cases spanning four cleaning strategies and three deduplication policies.",
+  "cases": [
+    {
+      "id": "strict-01-email",
+      "split": "development",
+      "goal": "Require every field to contain a value Deduplicate by email",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "strict-01-full",
+      "split": "development",
+      "goal": "Require every field to contain a value Remove exact duplicate rows",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict-01-none",
+      "split": "development",
+      "goal": "Require every field to contain a value Keep duplicates",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict-02-email",
+      "split": "development",
+      "goal": "Remove rows where any field is missing Deduplicate by email",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "strict-02-full",
+      "split": "development",
+      "goal": "Remove rows where any field is missing Remove exact duplicate rows",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict-02-none",
+      "split": "development",
+      "goal": "Remove rows where any field is missing Keep duplicates",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict-03-email",
+      "split": "development",
+      "goal": "Reject records that have blank cells Deduplicate by email",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "strict-03-full",
+      "split": "development",
+      "goal": "Reject records that have blank cells Remove exact duplicate rows",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict-03-none",
+      "split": "development",
+      "goal": "Reject records that have blank cells Keep duplicates",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict-04-email",
+      "split": "development",
+      "goal": "Drop incomplete records from the dataset Deduplicate by email",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "strict-04-full",
+      "split": "development",
+      "goal": "Drop incomplete records from the dataset Remove exact duplicate rows",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict-04-none",
+      "split": "development",
+      "goal": "Drop incomplete records from the dataset Keep duplicates",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict-05-email",
+      "split": "development",
+      "goal": "Exclude rows containing null fields Deduplicate by email",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "strict-05-full",
+      "split": "development",
+      "goal": "Exclude rows containing null fields Remove exact duplicate rows",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict-05-none",
+      "split": "development",
+      "goal": "Exclude rows containing null fields Keep duplicates",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict-06-email",
+      "split": "development",
+      "goal": "Hold rows with missing cells for review Deduplicate by email",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "strict-06-full",
+      "split": "development",
+      "goal": "Hold rows with missing cells for review Remove exact duplicate rows",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict-06-none",
+      "split": "development",
+      "goal": "Hold rows with missing cells for review Keep duplicates",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict-07-email",
+      "split": "development",
+      "goal": "Require every column to be filled; blanks are not allowed Deduplicate by email",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "strict-07-full",
+      "split": "development",
+      "goal": "Require every column to be filled; blanks are not allowed Remove exact duplicate rows",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict-07-none",
+      "split": "development",
+      "goal": "Require every column to be filled; blanks are not allowed Keep duplicates",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict-08-email",
+      "split": "holdout",
+      "goal": "Filter out rows with unanswered fields Deduplicate by email",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "strict-08-full",
+      "split": "holdout",
+      "goal": "Filter out rows with unanswered fields Remove exact duplicate rows",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict-08-none",
+      "split": "holdout",
+      "goal": "Filter out rows with unanswered fields Keep duplicates",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict-09-email",
+      "split": "holdout",
+      "goal": "Discard records that have empty required fields Deduplicate by email",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "strict-09-full",
+      "split": "holdout",
+      "goal": "Discard records that have empty required fields Remove exact duplicate rows",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict-09-none",
+      "split": "holdout",
+      "goal": "Discard records that have empty required fields Keep duplicates",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "strict-10-email",
+      "split": "holdout",
+      "goal": "Require all columns to be filled Deduplicate by email",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "strict-10-full",
+      "split": "holdout",
+      "goal": "Require all columns to be filled Remove exact duplicate rows",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "strict-10-none",
+      "split": "holdout",
+      "goal": "Require all columns to be filled Keep duplicates",
+      "expected": {
+        "strategy": "strict",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve-01-email",
+      "split": "development",
+      "goal": "Keep rows with missing values Deduplicate by email",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "preserve-01-full",
+      "split": "development",
+      "goal": "Keep rows with missing values Remove exact duplicate rows",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve-01-none",
+      "split": "development",
+      "goal": "Keep rows with missing values Keep duplicates",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve-02-email",
+      "split": "development",
+      "goal": "Keep blank cells in every record Deduplicate by email",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "preserve-02-full",
+      "split": "development",
+      "goal": "Keep blank cells in every record Remove exact duplicate rows",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve-02-none",
+      "split": "development",
+      "goal": "Keep blank cells in every record Keep duplicates",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve-03-email",
+      "split": "development",
+      "goal": "Preserve incomplete records Deduplicate by email",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "preserve-03-full",
+      "split": "development",
+      "goal": "Preserve incomplete records Remove exact duplicate rows",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve-03-none",
+      "split": "development",
+      "goal": "Preserve incomplete records Keep duplicates",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve-04-email",
+      "split": "development",
+      "goal": "Retain empty fields rather than removing them Deduplicate by email",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "preserve-04-full",
+      "split": "development",
+      "goal": "Retain empty fields rather than removing them Remove exact duplicate rows",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve-04-none",
+      "split": "development",
+      "goal": "Retain empty fields rather than removing them Keep duplicates",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve-05-email",
+      "split": "development",
+      "goal": "Preserve missing values and keep all records Deduplicate by email",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "preserve-05-full",
+      "split": "development",
+      "goal": "Preserve missing values and keep all records Remove exact duplicate rows",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve-05-none",
+      "split": "development",
+      "goal": "Preserve missing values and keep all records Keep duplicates",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve-06-email",
+      "split": "development",
+      "goal": "Do not discard records with blank fields Deduplicate by email",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "preserve-06-full",
+      "split": "development",
+      "goal": "Do not discard records with blank fields Remove exact duplicate rows",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve-06-none",
+      "split": "development",
+      "goal": "Do not discard records with blank fields Keep duplicates",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve-07-email",
+      "split": "development",
+      "goal": "Keep rows with empty cells even when incomplete Deduplicate by email",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "preserve-07-full",
+      "split": "development",
+      "goal": "Keep rows with empty cells even when incomplete Remove exact duplicate rows",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve-07-none",
+      "split": "development",
+      "goal": "Keep rows with empty cells even when incomplete Keep duplicates",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve-08-email",
+      "split": "holdout",
+      "goal": "Keep incomplete records in place Deduplicate by email",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "preserve-08-full",
+      "split": "holdout",
+      "goal": "Keep incomplete records in place Remove exact duplicate rows",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve-08-none",
+      "split": "holdout",
+      "goal": "Keep incomplete records in place Keep duplicates",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve-09-email",
+      "split": "holdout",
+      "goal": "Allow null values in the dataset Deduplicate by email",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "preserve-09-full",
+      "split": "holdout",
+      "goal": "Allow null values in the dataset Remove exact duplicate rows",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve-09-none",
+      "split": "holdout",
+      "goal": "Allow null values in the dataset Keep duplicates",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "preserve-10-email",
+      "split": "holdout",
+      "goal": "Do not reject rows just because a field is missing Deduplicate by email",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "preserve-10-full",
+      "split": "holdout",
+      "goal": "Do not reject rows just because a field is missing Remove exact duplicate rows",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "preserve-10-none",
+      "split": "holdout",
+      "goal": "Do not reject rows just because a field is missing Keep duplicates",
+      "expected": {
+        "strategy": "preserve",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal-01-email",
+      "split": "development",
+      "goal": "Only trim extra spaces and keep every record Deduplicate by email",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal-01-full",
+      "split": "development",
+      "goal": "Only trim extra spaces and keep every record Remove exact duplicate rows",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "minimal-01-none",
+      "split": "development",
+      "goal": "Only trim extra spaces and keep every record Keep duplicates",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal-02-email",
+      "split": "development",
+      "goal": "Only trim surrounding whitespace Deduplicate by email",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal-02-full",
+      "split": "development",
+      "goal": "Only trim surrounding whitespace Remove exact duplicate rows",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "minimal-02-none",
+      "split": "development",
+      "goal": "Only trim surrounding whitespace Keep duplicates",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal-03-email",
+      "split": "development",
+      "goal": "Only trim whitespace without changing rows Deduplicate by email",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal-03-full",
+      "split": "development",
+      "goal": "Only trim whitespace without changing rows Remove exact duplicate rows",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "minimal-03-none",
+      "split": "development",
+      "goal": "Only trim whitespace without changing rows Keep duplicates",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal-04-email",
+      "split": "development",
+      "goal": "Only trim fields and preserve blank values Deduplicate by email",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal-04-full",
+      "split": "development",
+      "goal": "Only trim fields and preserve blank values Remove exact duplicate rows",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "minimal-04-none",
+      "split": "development",
+      "goal": "Only trim fields and preserve blank values Keep duplicates",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal-05-email",
+      "split": "development",
+      "goal": "Only trim whitespace; do not remove rows Deduplicate by email",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal-05-full",
+      "split": "development",
+      "goal": "Only trim whitespace; do not remove rows Remove exact duplicate rows",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "minimal-05-none",
+      "split": "development",
+      "goal": "Only trim whitespace; do not remove rows Keep duplicates",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal-06-email",
+      "split": "development",
+      "goal": "Only trim text and keep all duplicates Deduplicate by email",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal-06-full",
+      "split": "development",
+      "goal": "Only trim text and keep all duplicates Remove exact duplicate rows",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "minimal-06-none",
+      "split": "development",
+      "goal": "Only trim text and keep all duplicates Keep duplicates",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal-07-email",
+      "split": "development",
+      "goal": "Only trim spacing; leave other values untouched Deduplicate by email",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal-07-full",
+      "split": "development",
+      "goal": "Only trim spacing; leave other values untouched Remove exact duplicate rows",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "minimal-07-none",
+      "split": "development",
+      "goal": "Only trim spacing; leave other values untouched Keep duplicates",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal-08-email",
+      "split": "holdout",
+      "goal": "Only trim leading and trailing spaces Deduplicate by email",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal-08-full",
+      "split": "holdout",
+      "goal": "Only trim leading and trailing spaces Remove exact duplicate rows",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "minimal-08-none",
+      "split": "holdout",
+      "goal": "Only trim leading and trailing spaces Keep duplicates",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal-09-email",
+      "split": "holdout",
+      "goal": "Only trim excess spaces and preserve every row Deduplicate by email",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal-09-full",
+      "split": "holdout",
+      "goal": "Only trim excess spaces and preserve every row Remove exact duplicate rows",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "minimal-09-none",
+      "split": "holdout",
+      "goal": "Only trim excess spaces and preserve every row Keep duplicates",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "minimal-10-email",
+      "split": "holdout",
+      "goal": "Only tidy whitespace without filtering Deduplicate by email",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "minimal-10-full",
+      "split": "holdout",
+      "goal": "Only tidy whitespace without filtering Remove exact duplicate rows",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "minimal-10-none",
+      "split": "holdout",
+      "goal": "Only tidy whitespace without filtering Keep duplicates",
+      "expected": {
+        "strategy": "minimal",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts-01-email",
+      "split": "development",
+      "goal": "Validate email addresses and lowercase contacts Deduplicate by email",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts-01-full",
+      "split": "development",
+      "goal": "Validate email addresses and lowercase contacts Remove exact duplicate rows",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "contacts-01-none",
+      "split": "development",
+      "goal": "Validate email addresses and lowercase contacts Keep duplicates",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts-02-email",
+      "split": "development",
+      "goal": "Normalize email fields for a mailing list Deduplicate by email",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts-02-full",
+      "split": "development",
+      "goal": "Normalize email fields for a mailing list Remove exact duplicate rows",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "contacts-02-none",
+      "split": "development",
+      "goal": "Normalize email fields for a mailing list Keep duplicates",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts-03-email",
+      "split": "development",
+      "goal": "Check email syntax and clean contact emails Deduplicate by email",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts-03-full",
+      "split": "development",
+      "goal": "Check email syntax and clean contact emails Remove exact duplicate rows",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "contacts-03-none",
+      "split": "development",
+      "goal": "Check email syntax and clean contact emails Keep duplicates",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts-04-email",
+      "split": "development",
+      "goal": "Lowercase email addresses and prepare the contacts Deduplicate by email",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts-04-full",
+      "split": "development",
+      "goal": "Lowercase email addresses and prepare the contacts Remove exact duplicate rows",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "contacts-04-none",
+      "split": "development",
+      "goal": "Lowercase email addresses and prepare the contacts Keep duplicates",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts-05-email",
+      "split": "development",
+      "goal": "Verify email format in the contact list Deduplicate by email",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts-05-full",
+      "split": "development",
+      "goal": "Verify email format in the contact list Remove exact duplicate rows",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "contacts-05-none",
+      "split": "development",
+      "goal": "Verify email format in the contact list Keep duplicates",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts-06-email",
+      "split": "development",
+      "goal": "Clean contacts by normalizing e-mail addresses Deduplicate by email",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts-06-full",
+      "split": "development",
+      "goal": "Clean contacts by normalizing e-mail addresses Remove exact duplicate rows",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "contacts-06-none",
+      "split": "development",
+      "goal": "Clean contacts by normalizing e-mail addresses Keep duplicates",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts-07-email",
+      "split": "development",
+      "goal": "Check all email addresses before outreach Deduplicate by email",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts-07-full",
+      "split": "development",
+      "goal": "Check all email addresses before outreach Remove exact duplicate rows",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "contacts-07-none",
+      "split": "development",
+      "goal": "Check all email addresses before outreach Keep duplicates",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts-08-email",
+      "split": "holdout",
+      "goal": "Prepare a newsletter contact list and validate emails Deduplicate by email",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts-08-full",
+      "split": "holdout",
+      "goal": "Prepare a newsletter contact list and validate emails Remove exact duplicate rows",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "contacts-08-none",
+      "split": "holdout",
+      "goal": "Prepare a newsletter contact list and validate emails Keep duplicates",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts-09-email",
+      "split": "holdout",
+      "goal": "Standardize email addresses for leads Deduplicate by email",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts-09-full",
+      "split": "holdout",
+      "goal": "Standardize email addresses for leads Remove exact duplicate rows",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "contacts-09-none",
+      "split": "holdout",
+      "goal": "Standardize email addresses for leads Keep duplicates",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "none"
+      }
+    },
+    {
+      "id": "contacts-10-email",
+      "split": "holdout",
+      "goal": "Normalize contacts and validate email fields Deduplicate by email",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "email"
+      }
+    },
+    {
+      "id": "contacts-10-full",
+      "split": "holdout",
+      "goal": "Normalize contacts and validate email fields Remove exact duplicate rows",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "full"
+      }
+    },
+    {
+      "id": "contacts-10-none",
+      "split": "holdout",
+      "goal": "Normalize contacts and validate email fields Keep duplicates",
+      "expected": {
+        "strategy": "contacts",
+        "dedup": "none"
+      }
+    }
+  ]
+}

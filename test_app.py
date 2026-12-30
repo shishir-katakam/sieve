@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -486,3 +487,111 @@ for test in (lambda:open('/dev/null'),socket.socket):
             }
             actual = suggest("Prepare the survey export for import", {}, "ollama")
             self.assertEqual((actual.strategy, actual.dedup), ("preserve", "none"))
+
+
+class ExpandedPlatform(unittest.TestCase):
+    def test_member_requires_admin_approval_and_admin_can_review(self):
+        member_name = "member_" + secrets.token_hex(4)
+        member_password = secrets.token_hex(16)
+        base.provision(member_name, member_password)
+        member = TestClient(app)
+        self.assertEqual(
+            member.post("/auth", json={"name": member_name, "password": member_password}).status_code,
+            200,
+        )
+        raw = "Name,City\n  ria , hyd \nSam,Pune"
+        pending = good(member, "plan", raw=raw, goal="Keep all rows and only trim whitespace")
+        self.assertEqual(post(member, "approve", raw=raw, ref=pending["ref"]).status_code, 403)
+
+        admin = client(False)
+        queue = good(admin, "pending")
+        self.assertIn(pending["ref"], [item["ref"] for item in queue["pending"]])
+        self.assertEqual(post(admin, "approve", raw=raw, ref=pending["ref"]).status_code, 403)
+        reviewed = good(admin, "review", raw=raw, ref=pending["ref"])
+        self.assertEqual(reviewed["ref"], pending["ref"])
+        self.assertIn("review", reviewed)
+        approved = good(admin, "approve", raw=raw, ref=pending["ref"])
+        self.assertEqual(approved["audit"]["approved_by"], "tester")
+        self.assertTrue(approved["version_id"])
+        versions = good(member, "versions")
+        self.assertIn(approved["version_id"], [item["id"] for item in versions["versions"]])
+        restored = good(member, "rollback", ref=approved["version_id"])
+        self.assertEqual(restored["clean"], approved["clean"])
+
+    def test_pii_masks_accepted_and_held_export_artifacts(self):
+        c = client(False)
+        raw = (
+            "name,email,phone,aadhaar,pan\n"
+            "Asha,ASHA@example.com,+91 98765 43210,123456789012,ABCDE1234F\n"
+            "Bad,bad@example.com,123,234567890123,XYZDE4321A"
+        )
+        options = dict(
+            raw=raw,
+            goal="Keep all rows and keep duplicates",
+            policy={"strategy": "preserve", "dedup": "none"},
+            quality_options={"map_schema": True, "mask_pii": True, "missing": {}},
+        )
+        preview = good(c, "plan", **options)
+        self.assertEqual(preview["held"], 1)
+        result = good(c, "approve", raw=raw, ref=preview["ref"])
+        artifacts = [
+            result["clean"],
+            result["rejects"],
+            result["exports"]["json"],
+            result["exports"]["sql"],
+            base64.b64decode(result["exports"]["xlsx"]).decode("utf-8", errors="ignore"),
+        ]
+        forbidden = [
+            "ASHA@example.com", "+91 98765 43210", "123456789012",
+            "ABCDE1234F", "bad@example.com", "234567890123", "XYZDE4321A",
+        ]
+        for artifact in artifacts:
+            for value in forbidden:
+                self.assertNotIn(value, artifact)
+        self.assertIn("a***@example.com", result["clean"])
+        self.assertIn("XXXX XXXX 9012", result["clean"])
+        self.assertIn("AB******4F", result["clean"])
+        self.assertIn("***", result["rejects"])
+
+    def test_weekly_schedule_queues_and_runs_files(self):
+        admin = client(False)
+        member_name = "sched_" + secrets.token_hex(4)
+        member_password = secrets.token_hex(16)
+        base.provision(member_name, member_password)
+        member = TestClient(app)
+        self.assertEqual(
+            member.post("/auth", json={"name": member_name, "password": member_password}).status_code,
+            200,
+        )
+        schedule = good(
+            admin,
+            "schedule",
+            schedule_name="Weekly demo clean",
+            goal="Only trim whitespace and keep duplicates",
+            policy={"strategy": "minimal", "dedup": "none"},
+            quality_options={"map_schema": True, "date_order": "dmy", "missing": {}, "mask_pii": True},
+        )
+        raw = "Full Name,City\n ria , hyd \nSam,Pune"
+        queued = good(
+            member, "scheduled_upload", schedule_id=schedule["id"],
+            filename="weekly.csv", raw=raw, format="csv", store_ack=True,
+        )
+        self.assertEqual(queued["state"], "queued")
+        with base.db(True) as conn:
+            conn.execute("update schedules set next_run=0 where id=?", (schedule["id"],))
+        from app import process_due_schedules
+        process_due_schedules()
+        files = good(member, "schedule_files")["files"]
+        item = next(f for f in files if f["id"] == queued["id"])
+        self.assertEqual(item["state"], "completed")
+        self.assertTrue(item["report"]["version_id"])
+        with base.db() as conn:
+            stored = conn.execute("select raw from scheduled_files where id=?", (queued["id"],)).fetchone()[0]
+        self.assertEqual(stored, "")
+
+    def test_non_owner_demo_admin_cannot_open_another_demo_plan(self):
+        owner = client()
+        raw = "name,city\nRia,Hyd"
+        preview = good(owner, "plan", raw=raw, goal="Only trim whitespace")
+        other_demo = client()
+        self.assertEqual(post(other_demo, "approve", raw=raw, ref=preview["ref"]).status_code, 409)
