@@ -289,7 +289,7 @@ def api(x: Input, a=Depends(user)):
         file_id = secrets.token_hex(12)
         with db(True) as c:
             queued = c.execute(
-                """select count(*) as n,coalesce(sum(length(raw)),0) as bytes
+                """select count(*) as n,coalesce(sum(length(cast(raw as blob))),0) as bytes
                    from scheduled_files where uploaded_by=? and state='queued'""",
                 (uid,),
             ).fetchone()
