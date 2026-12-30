@@ -47,6 +47,7 @@ async function task(f, control) {
   const old = control?.innerHTML;
   try {
     working = true;
+    document.body.dataset.busy = "true";
     $("issue").textContent = "";
     if (control) {
       control.disabled = true;
@@ -57,6 +58,7 @@ async function task(f, control) {
     note(e.name === "TimeoutError" ? "Timed out. Refresh before retrying." : e.message);
   } finally {
     working = false;
+    delete document.body.dataset.busy;
     if (control && control.isConnected) {
       control.innerHTML = old;
       control.disabled = false;
