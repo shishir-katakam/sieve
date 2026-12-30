@@ -171,6 +171,20 @@ def run():
                     errors = []
                     page.on("pageerror", lambda ex: errors.append(str(ex)))
                     page.set_default_timeout(11000)
+                    def report_api_failure(response):
+                        if response.url.endswith("/api") and response.status >= 400:
+                            try:
+                                action = response.request.post_data_json.get("action")
+                            except Exception:
+                                action = "unknown"
+                            print(
+                                "SIEVE_API_FAILURE",
+                                action,
+                                response.status,
+                                response.text(),
+                                flush=True,
+                            )
+                    page.on("response", report_api_failure)
                     page.goto(url)
                     page.wait_for_selector("#approve")
                     page.wait_for_timeout(650)
