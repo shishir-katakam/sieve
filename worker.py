@@ -353,6 +353,7 @@ def execute_quality(header, rows, program, options, preview=False):
     )
     invalid = sum(1 for reason in all_held.values() if str(reason).startswith("Invalid"))
     duplicates = sum(1 for reason in all_held.values() if "duplicate" in str(reason).casefold())
+    outliers = sum(1 for reason in all_held.values() if str(reason).startswith("Outlier"))
     core["held"] = len(all_held)
     core["kept"] = len(final_rows)
     core["trace"] = quality_trace + core["trace"]
@@ -400,7 +401,7 @@ def execute_quality(header, rows, program, options, preview=False):
         sql=build_sql(new_header, export_rows),
         report_pdf=build_report_pdf(dict(
             total=len(original_rows), kept=len(final_rows), held=len(all_held),
-            invalid=invalid, duplicates=duplicates,
+            invalid=invalid, duplicates=duplicates, outliers=outliers,
             completeness=base_profile.get("completeness", 0),
             after_completeness=after_completeness,
         )),
@@ -409,7 +410,7 @@ def execute_quality(header, rows, program, options, preview=False):
         **metadata,
         summary=dict(
             total=len(original_rows), kept=len(final_rows), held=len(all_held),
-            invalid=invalid, duplicates=duplicates,
+            invalid=invalid, duplicates=duplicates, outliers=outliers,
             completeness=base_profile.get("completeness", 0),
             after_completeness=after_completeness, pii_masked=pii,
         ),
