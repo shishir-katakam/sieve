@@ -270,7 +270,7 @@ def execute(header, raw, program, preview=False):
 
 def execute_quality(header, rows, program, options, preview=False):
     from data_quality import (
-        apply_dataset, profile, build_xlsx, build_sql, build_report_pdf,
+        apply_dataset, build_xlsx, build_sql, build_report_pdf,
         mask_value, _csv_text, email_indices
     )
     original_header = list(header)
