@@ -32,6 +32,7 @@ let raw = example,
   ollama = false,
   dirty = false,
   adminPending = null,
+  scheduledUploadId = "",
   version = 0;
 const steps = {
   shape: "Check column count",
@@ -400,7 +401,8 @@ async function load(f) {
     }
   }
   replace(decoded, f.name, lower.endsWith(".tsv") ? "\t" : ",", fmt, f.size);
-  if (adminPending) await approvePendingFile();
+  if (scheduledUploadId) await queueScheduledFile();
+  else if (adminPending) await approvePendingFile();
   else await propose(!policy && engine === "minilm" && $("goal").value === $("goal").defaultValue);
 }
 function settings() {
@@ -496,6 +498,85 @@ async function showPendingReviews() {
     };
   });
 }
+
+async function queueScheduledFile() {
+  const id = scheduledUploadId;
+  if (!id) return;
+  const result = await api("scheduled_upload", {
+    schedule_id: id, raw, format: inputFormat, delimiter,
+    filename: name, store_ack: true
+  });
+  scheduledUploadId = "";
+  note("File queued for the next weekly run. The original is stored temporarily until processing.");
+  await showSchedules();
+}
+async function showSchedules() {
+  const pair = await Promise.all([api("schedules"), api("schedule_files")]);
+  const schedules = pair[0].schedules || [];
+  const files = pair[1].files || [];
+  const scheduleMarkup = schedules.length ? schedules.map((s) => {
+    let html = '<div class="between"><div><strong>' + esc(s.name) +
+      '</strong><p>' + esc(s.owner) + ' · ' + esc(s.policy.strategy) + ' / ' +
+      esc(s.policy.dedup) + '</p><small>Next run: ' +
+      new Date(s.next_run * 1000).toLocaleString() + ' · ' + s.queued +
+      ' queued</small></div><div class="row"><button data-queue="' + esc(s.id) +
+      '" class="outline">Queue file</button>';
+    if (account?.role === "admin")
+      html += '<button data-delete-schedule="' + esc(s.id) +
+        '" class="iconbtn" aria-label="Delete weekly policy">' + ic("trash-2") + '</button>';
+    return html + '</div></div>';
+  }).join("") : "<p>No weekly policies are configured.</p>";
+  const fileMarkup = files.length ? "<h3>Your queued uploads</h3>" + files.slice(0,10).map(f =>
+    '<div class="between"><div><strong>' + esc(f.filename) + '</strong><p>' +
+    new Date(f.created * 1000).toLocaleString() + '</p><small>' + esc(f.state) +
+    (f.report?.error ? ' · ' + esc(f.report.error) : '') + '</small></div></div>'
+  ).join("") : "";
+  const createMarkup = account?.role === "admin" && plan
+    ? '<hr><h3>Create a weekly policy from the reviewed plan</h3><label>Policy name<input id="scheduleName" maxlength="80" value="Weekly ' +
+      esc(plan.policy.strategy) + ' cleaning"></label>' +
+      btn("createSchedule","Create weekly policy","calendar-clock","primary")
+    : account?.role === "admin"
+      ? "<small>Create a preview first, then you can save its policy as a weekly schedule.</small>"
+      : "";
+  modal("Weekly cleaning policies", scheduleMarkup + fileMarkup + createMarkup, true);
+  $("content").querySelectorAll("[data-queue]").forEach(button => {
+    button.onclick = () => {
+      const id = button.dataset.queue;
+      modal(
+        "Queue a file for weekly cleaning",
+        "<p>The upload will be stored on this Sieve server until the next scheduled run. It is removed from the queue after processing. Do not queue sensitive files unless you are comfortable with this storage.</p><label><input type='checkbox' id='storeAck'> I understand and consent to temporary server-side storage.</label>" +
+          btn("selectScheduledFile","Choose file","upload","primary"),
+        false
+      );
+      $("selectScheduledFile").onclick = () => {
+        if (!$("storeAck").checked) {
+          note("Confirm temporary server storage before selecting a file.");
+          return;
+        }
+        scheduledUploadId = id;
+        dialog.close();
+        $("file").click();
+      };
+    };
+  });
+  $("content").querySelectorAll("[data-delete-schedule]").forEach(button => {
+    button.onclick = () => task(async () => {
+      await api("delete_schedule", { schedule_id: button.dataset.deleteSchedule });
+      await showSchedules();
+    }, button);
+  });
+  if ($("createSchedule")) $("createSchedule").onclick = () => task(async () => {
+    const name = $("scheduleName").value.trim();
+    if (!name) throw Error("Enter a name for this weekly policy.");
+    const created = await api("schedule", {
+      schedule_name: name, goal: $("goal").value,
+      policy: plan.policy, quality_options: qualityOptions
+    });
+    note("Weekly policy created. First run: " + new Date(created.next_run * 1000).toLocaleString());
+    await showSchedules();
+  }, $("createSchedule"));
+}
+
 async function showVersions() {
   const data = await api("versions");
   const versions = data.versions || [];
@@ -583,6 +664,7 @@ async function init() {
   $("pending").hidden = state.role !== "admin";
   $("pending").onclick = () => task(showPendingReviews);
   $("versions").onclick = () => task(showVersions);
+  $("weekly").onclick = () => task(showSchedules);
   $("table").onclick = (e) => {
     const row = e.target.closest("tr[data-record]");
     if (row && window.getSelection()?.isCollapsed !== false)
