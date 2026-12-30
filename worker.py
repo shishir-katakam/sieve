@@ -271,7 +271,7 @@ def execute(header, raw, program, preview=False):
 def execute_quality(header, rows, program, options, preview=False):
     from data_quality import (
         apply_dataset, build_xlsx, build_sql, build_report_pdf,
-        mask_value, _csv_text
+        mask_value
     )
     original_header = list(header)
     original_rows = {i: tuple(r) for i, r in rows.items()}
@@ -353,7 +353,7 @@ def execute_quality(header, rows, program, options, preview=False):
     core["kept"] = len(final_rows)
     core["trace"] = quality_trace + core["trace"]
     pii = bool(options.get("mask_pii", False))
-    core["rejects"] = _csv_text(
+    core["rejects"] = csvout(
         ["record", "reason", "original_json"],
         (
             [
