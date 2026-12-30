@@ -96,7 +96,7 @@ def suggest(goal, profile, engine, *, trace=None):
         text,
     ):
         strategy = "preserve"
-    elif re.search(r"(validate|check|lowercase|normalize) (?:e-?mail|contacts)", text):
+    elif re.search(r"(?:validat\w*|check|lowercase|normaliz\w*|standardiz\w*) (?:e-?mail|contacts)", text):
         strategy = "contacts"
 
     if (
