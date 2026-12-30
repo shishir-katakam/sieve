@@ -403,7 +403,11 @@ def apply_dataset(headers, source_rows, options=None):
     missing = options.get("missing") or {}
     strategies = {}
     for h, strat in missing.items():
-        if h not in indices or strat not in ("mean", "median", "mode", "unknown", "review", "leave"):
+        if h not in indices:
+            # Column strategies are schema-scoped. Keep them in the UI state
+            # for a later matching file, but ignore them for this dataset.
+            continue
+        if strat not in ("mean", "median", "mode", "unknown", "review", "leave"):
             raise ValueError("Invalid missing-value strategy for " + str(h))
         strategies[h] = strat
     fill_values = {}
