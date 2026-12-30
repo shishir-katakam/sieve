@@ -101,6 +101,14 @@ def sandbox(x, program=None, *, preview=False):
                 cwd=wd,
                 env={},
             )
+        if p.returncode != 0:
+            import logging
+            detail = p.stderr.decode("utf-8", errors="replace")[-2400:]
+            logging.getLogger("uvicorn.error").error(
+                "Sieve worker exited with status %s; stderr tail: %s",
+                p.returncode,
+                detail,
+            )
         check(
             p.returncode == 0,
             "Worker unavailable or resource limit reached. Check seccomp support.",
