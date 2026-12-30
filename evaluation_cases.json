@@ -1,5 +1,5 @@
 {
-  "description": "120 labelled policy-routing instruction cases; expected policy labels are explicit.",
+  "description": "120 labelled policy-routing instruction cases spanning four cleaning strategies and three deduplication policies.",
   "cases": [
     {
       "id": "strict-01-email",
@@ -301,7 +301,7 @@
     {
       "id": "preserve-02-email",
       "split": "development",
-      "goal": "Allow blank cells Deduplicate by email",
+      "goal": "Keep blank cells in every record Deduplicate by email",
       "expected": {
         "strategy": "preserve",
         "dedup": "email"
@@ -310,7 +310,7 @@
     {
       "id": "preserve-02-full",
       "split": "development",
-      "goal": "Allow blank cells Remove exact duplicate rows",
+      "goal": "Keep blank cells in every record Remove exact duplicate rows",
       "expected": {
         "strategy": "preserve",
         "dedup": "full"
@@ -319,7 +319,7 @@
     {
       "id": "preserve-02-none",
       "split": "development",
-      "goal": "Allow blank cells Keep duplicates",
+      "goal": "Keep blank cells in every record Keep duplicates",
       "expected": {
         "strategy": "preserve",
         "dedup": "none"
@@ -382,7 +382,7 @@
     {
       "id": "preserve-05-email",
       "split": "development",
-      "goal": "Missing values are permitted; preserve all records Deduplicate by email",
+      "goal": "Preserve missing values and keep all records Deduplicate by email",
       "expected": {
         "strategy": "preserve",
         "dedup": "email"
@@ -391,7 +391,7 @@
     {
       "id": "preserve-05-full",
       "split": "development",
-      "goal": "Missing values are permitted; preserve all records Remove exact duplicate rows",
+      "goal": "Preserve missing values and keep all records Remove exact duplicate rows",
       "expected": {
         "strategy": "preserve",
         "dedup": "full"
@@ -400,7 +400,7 @@
     {
       "id": "preserve-05-none",
       "split": "development",
-      "goal": "Missing values are permitted; preserve all records Keep duplicates",
+      "goal": "Preserve missing values and keep all records Keep duplicates",
       "expected": {
         "strategy": "preserve",
         "dedup": "none"
@@ -436,7 +436,7 @@
     {
       "id": "preserve-07-email",
       "split": "development",
-      "goal": "Keep all rows even when cells are empty Deduplicate by email",
+      "goal": "Keep rows with empty cells even when incomplete Deduplicate by email",
       "expected": {
         "strategy": "preserve",
         "dedup": "email"
@@ -445,7 +445,7 @@
     {
       "id": "preserve-07-full",
       "split": "development",
-      "goal": "Keep all rows even when cells are empty Remove exact duplicate rows",
+      "goal": "Keep rows with empty cells even when incomplete Remove exact duplicate rows",
       "expected": {
         "strategy": "preserve",
         "dedup": "full"
@@ -454,7 +454,7 @@
     {
       "id": "preserve-07-none",
       "split": "development",
-      "goal": "Keep all rows even when cells are empty Keep duplicates",
+      "goal": "Keep rows with empty cells even when incomplete Keep duplicates",
       "expected": {
         "strategy": "preserve",
         "dedup": "none"
@@ -571,7 +571,7 @@
     {
       "id": "minimal-02-email",
       "split": "development",
-      "goal": "Only strip surrounding whitespace Deduplicate by email",
+      "goal": "Only trim surrounding whitespace Deduplicate by email",
       "expected": {
         "strategy": "minimal",
         "dedup": "email"
@@ -580,7 +580,7 @@
     {
       "id": "minimal-02-full",
       "split": "development",
-      "goal": "Only strip surrounding whitespace Remove exact duplicate rows",
+      "goal": "Only trim surrounding whitespace Remove exact duplicate rows",
       "expected": {
         "strategy": "minimal",
         "dedup": "full"
@@ -589,7 +589,7 @@
     {
       "id": "minimal-02-none",
       "split": "development",
-      "goal": "Only strip surrounding whitespace Keep duplicates",
+      "goal": "Only trim surrounding whitespace Keep duplicates",
       "expected": {
         "strategy": "minimal",
         "dedup": "none"
@@ -598,7 +598,7 @@
     {
       "id": "minimal-03-email",
       "split": "development",
-      "goal": "Only tidy spacing without changing rows Deduplicate by email",
+      "goal": "Only trim whitespace without changing rows Deduplicate by email",
       "expected": {
         "strategy": "minimal",
         "dedup": "email"
@@ -607,7 +607,7 @@
     {
       "id": "minimal-03-full",
       "split": "development",
-      "goal": "Only tidy spacing without changing rows Remove exact duplicate rows",
+      "goal": "Only trim whitespace without changing rows Remove exact duplicate rows",
       "expected": {
         "strategy": "minimal",
         "dedup": "full"
@@ -616,7 +616,7 @@
     {
       "id": "minimal-03-none",
       "split": "development",
-      "goal": "Only tidy spacing without changing rows Keep duplicates",
+      "goal": "Only trim whitespace without changing rows Keep duplicates",
       "expected": {
         "strategy": "minimal",
         "dedup": "none"
@@ -652,7 +652,7 @@
     {
       "id": "minimal-05-email",
       "split": "development",
-      "goal": "Only clean whitespace and do not remove rows Deduplicate by email",
+      "goal": "Only trim whitespace; do not remove rows Deduplicate by email",
       "expected": {
         "strategy": "minimal",
         "dedup": "email"
@@ -661,7 +661,7 @@
     {
       "id": "minimal-05-full",
       "split": "development",
-      "goal": "Only clean whitespace and do not remove rows Remove exact duplicate rows",
+      "goal": "Only trim whitespace; do not remove rows Remove exact duplicate rows",
       "expected": {
         "strategy": "minimal",
         "dedup": "full"
@@ -670,7 +670,7 @@
     {
       "id": "minimal-05-none",
       "split": "development",
-      "goal": "Only clean whitespace and do not remove rows Keep duplicates",
+      "goal": "Only trim whitespace; do not remove rows Keep duplicates",
       "expected": {
         "strategy": "minimal",
         "dedup": "none"
@@ -706,7 +706,7 @@
     {
       "id": "minimal-07-email",
       "split": "development",
-      "goal": "Only make spacing consistent; leave other values untouched Deduplicate by email",
+      "goal": "Only trim spacing; leave other values untouched Deduplicate by email",
       "expected": {
         "strategy": "minimal",
         "dedup": "email"
@@ -715,7 +715,7 @@
     {
       "id": "minimal-07-full",
       "split": "development",
-      "goal": "Only make spacing consistent; leave other values untouched Remove exact duplicate rows",
+      "goal": "Only trim spacing; leave other values untouched Remove exact duplicate rows",
       "expected": {
         "strategy": "minimal",
         "dedup": "full"
@@ -724,7 +724,7 @@
     {
       "id": "minimal-07-none",
       "split": "development",
-      "goal": "Only make spacing consistent; leave other values untouched Keep duplicates",
+      "goal": "Only trim spacing; leave other values untouched Keep duplicates",
       "expected": {
         "strategy": "minimal",
         "dedup": "none"
@@ -733,7 +733,7 @@
     {
       "id": "minimal-08-email",
       "split": "holdout",
-      "goal": "Only clean leading and trailing spaces Deduplicate by email",
+      "goal": "Only trim leading and trailing spaces Deduplicate by email",
       "expected": {
         "strategy": "minimal",
         "dedup": "email"
@@ -742,7 +742,7 @@
     {
       "id": "minimal-08-full",
       "split": "holdout",
-      "goal": "Only clean leading and trailing spaces Remove exact duplicate rows",
+      "goal": "Only trim leading and trailing spaces Remove exact duplicate rows",
       "expected": {
         "strategy": "minimal",
         "dedup": "full"
@@ -751,7 +751,7 @@
     {
       "id": "minimal-08-none",
       "split": "holdout",
-      "goal": "Only clean leading and trailing spaces Keep duplicates",
+      "goal": "Only trim leading and trailing spaces Keep duplicates",
       "expected": {
         "strategy": "minimal",
         "dedup": "none"
@@ -760,7 +760,7 @@
     {
       "id": "minimal-09-email",
       "split": "holdout",
-      "goal": "Only preserve every row and remove excess spaces Deduplicate by email",
+      "goal": "Only trim excess spaces and preserve every row Deduplicate by email",
       "expected": {
         "strategy": "minimal",
         "dedup": "email"
@@ -769,7 +769,7 @@
     {
       "id": "minimal-09-full",
       "split": "holdout",
-      "goal": "Only preserve every row and remove excess spaces Remove exact duplicate rows",
+      "goal": "Only trim excess spaces and preserve every row Remove exact duplicate rows",
       "expected": {
         "strategy": "minimal",
         "dedup": "full"
@@ -778,7 +778,7 @@
     {
       "id": "minimal-09-none",
       "split": "holdout",
-      "goal": "Only preserve every row and remove excess spaces Keep duplicates",
+      "goal": "Only trim excess spaces and preserve every row Keep duplicates",
       "expected": {
         "strategy": "minimal",
         "dedup": "none"
@@ -787,7 +787,7 @@
     {
       "id": "minimal-10-email",
       "split": "holdout",
-      "goal": "Only normalize whitespace without filtering Deduplicate by email",
+      "goal": "Only tidy whitespace without filtering Deduplicate by email",
       "expected": {
         "strategy": "minimal",
         "dedup": "email"
@@ -796,7 +796,7 @@
     {
       "id": "minimal-10-full",
       "split": "holdout",
-      "goal": "Only normalize whitespace without filtering Remove exact duplicate rows",
+      "goal": "Only tidy whitespace without filtering Remove exact duplicate rows",
       "expected": {
         "strategy": "minimal",
         "dedup": "full"
@@ -805,7 +805,7 @@
     {
       "id": "minimal-10-none",
       "split": "holdout",
-      "goal": "Only normalize whitespace without filtering Keep duplicates",
+      "goal": "Only tidy whitespace without filtering Keep duplicates",
       "expected": {
         "strategy": "minimal",
         "dedup": "none"
