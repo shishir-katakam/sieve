@@ -83,6 +83,48 @@ class DataQualityTests(unittest.TestCase):
         self.assertIn(2, cleaned)
         self.assertEqual(held[3], "Fuzzy duplicate (same phone)")
 
+    def test_iqr_detects_statistical_outlier_without_domain_rules(self):
+        headers = ["salary"]
+        values = [10, 11, 12, 13, 14, 15, 16, 17, 1000]
+        rows = {i + 2: (str(value),) for i, value in enumerate(values)}
+        _, cleaned, held, _, _ = apply_dataset(headers, rows, {})
+        self.assertEqual(held[10], "Outlier: salary")
+        self.assertIn(2, cleaned)
+
+    def test_xlsx_date_serial_and_workbook_relationship_are_read(self):
+        workbook = b"""<?xml version='1.0'?>
+        <workbook xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+          xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'>
+          <sheets><sheet name='Data' sheetId='7' r:id='rId7'/></sheets>
+        </workbook>"""
+        rels = b"""<?xml version='1.0'?>
+        <Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'>
+          <Relationship Id='rId7' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet'
+            Target='worksheets/data.xml'/>
+        </Relationships>"""
+        styles = b"""<?xml version='1.0'?>
+        <styleSheet xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'>
+          <numFmts count='0'/>
+          <cellXfs count='2'><xf numFmtId='0'/><xf numFmtId='14'/></cellXfs>
+        </styleSheet>"""
+        sheet = b"""<?xml version='1.0'?>
+        <worksheet xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'>
+          <sheetData>
+            <row r='1'><c r='A1' t='inlineStr'><is><t>Date</t></is></c></row>
+            <row r='2'><c r='A2' s='1'><v>46034</v></c></row>
+          </sheetData>
+        </worksheet>"""
+        archive = BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as workbook_zip:
+            workbook_zip.writestr("xl/workbook.xml", workbook)
+            workbook_zip.writestr("xl/_rels/workbook.xml.rels", rels)
+            workbook_zip.writestr("xl/styles.xml", styles)
+            workbook_zip.writestr("xl/worksheets/data.xml", sheet)
+        encoded = base64.b64encode(archive.getvalue()).decode("ascii")
+        csv_text, delimiter = normalize_input(encoded, "xlsx")
+        self.assertEqual(delimiter, ",")
+        self.assertEqual(csv_text, "Date\\n2026-01-12\\n")
+
     def test_negative_currency_symbol_order_is_parsed(self):
         from data_quality import _number
         self.assertEqual(_number("-₹5,000"), ("-5000", False))
